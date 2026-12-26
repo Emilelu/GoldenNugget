@@ -44,6 +44,7 @@ from PySide6.QtWidgets import (
     QProgressDialog,
 )
 
+from awesomeui.liquid.controls import PAGE_BOTTOM_INSET
 from src.devicemanagement import mobile_helper as mh
 from src.exceptions.nugget_exception import NuggetException
 from src.gui.qml_support import QmlPage
@@ -203,6 +204,7 @@ class IOSMobileHelperPage(QmlPage):
             window.ios_pages.qml_engine(),
             "mobile_helper.qml",
             {"controller": self._controller,
+             "bottomInset": PAGE_BOTTOM_INSET,
              "themeBgElevated": ColorThemeManager.instance().colors.bg_elevated},
             parent=parent,
             clear_color="bg_elevated",
@@ -733,6 +735,8 @@ class IOSMobileHelperPage(QmlPage):
             "border": c.border,
             "accent": c.accent,
             "track": c.bg_tertiary,
+            "scrollbar": c.scrollbar,
+            "scrollbarPressed": c.scrollbar_pressed,
             "surfaceHover": c.bg_tertiary,
             "error": c.error if hasattr(c, "error") else "#c62828",
             "onAccent": "#ffffff",

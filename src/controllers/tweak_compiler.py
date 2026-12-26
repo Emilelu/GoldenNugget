@@ -14,13 +14,17 @@ from src.controllers.path_handler import fix_windows_path
 from src.devicemanagement.device_capabilities import has_dynamic_island
 from src.exceptions.nugget_exception import NuggetException
 from src.tweaks.basic_plist_locations import FileLocation
-from src.tweaks.candidate_preferences import InstalledAppSuggestionsBlacklist
 from src.tweaks.compatibility import hardware_reasons
 from src.tweaks.icon_themes.icon_themes_tweak import IconThemesTweak
 from src.tweaks.posterboard.device_overrides import PosterKitOverrides
 from src.tweaks.posterboard.posterboard_tweak import PosterboardTweak
 from src.tweaks.posterboard.template_options.templates_tweak import TemplatesTweak
-from src.tweaks.registry import HOME_PREFIX, SPECS_BY_ID, managed_pref_target
+from src.tweaks.registry import (
+    HOME_PREFIX,
+    SPECS_BY_ID,
+    InstalledAppSuggestionsBlacklist,
+    managed_pref_target,
+)
 from src.tweaks.siri_ai import SiriAITweak
 from src.tweaks.status_bar.status_bar_tweak import StatusBarTweak
 from src.tweaks.tweak_classes import (
@@ -29,6 +33,7 @@ from src.tweaks.tweak_classes import (
     NullifyFileTweak,
     ResearchOnlyTweak,
     ReversibleBooleanPlistTweak,
+    SettingsPreferenceTweak,
 )
 from src.tweaks.tweak_names import TweakID
 from src.utils.i18n import QCoreApplication
@@ -122,6 +127,14 @@ def _compile_plist(tweak, tweak_id, state):
 @compile_one.register(NullifyFileTweak)
 def _compile_nullify(tweak, tweak_id, state):
     tweak.apply_tweak(state.raw_files)
+
+
+@compile_one.register(SettingsPreferenceTweak)
+def _compile_settings(_tweak, _tweak_id, state):
+    # Settings-backed tweaks (supervision switch / organization name) have
+    # no device plist payload; their values already live in the Settings
+    # store.
+    return None
 
 
 @compile_one.register(PosterboardTweak)

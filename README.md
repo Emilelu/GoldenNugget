@@ -24,7 +24,6 @@ See the [installation guide](https://github.com/GoldensHQ/GoldenNugget/wiki/Inst
 Requirements:
 - Python 3.14 (older cloud also work)
 - QT 6.9.6+ (6.12 is recommended)
-- C++ compiler
 
 1. Install the device connection tools listed in [Requirements](#requirements).
 2. Create and activate a virtual environment:
@@ -37,9 +36,8 @@ source .venv/bin/activate
 .\.venv\Scripts\Activate.ps1
 git submodule init
 git submodule update --recursive
-# installing dependencies
+# installing dependencies (includes the simpleidevice wheel with its native engine)
 uv pip install -r requirements.txt
-./tools/build_simpleidevice.sh # requires gcc or clang
 python main_app.py
 ```
 
@@ -195,7 +193,6 @@ Want to see your name here? Open a [Pull Request](https://github.com/GoldensHQ/G
 <summary>Linux</summary>
 
   - [usbmuxd][usbmuxdGitHub]
-  - [libimobiledevice][libimobiledeviceGitHub]
 </details>
 
 <details>
@@ -240,6 +237,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for contributions and [FORKING.md](FORKIN
 - [Mikasa-san][Mikasa-sanGitHub] for [Quiet Daemon][QuietDaemonGitHub]
 - [MiniVoidyy][MiniVoidyyGitHub] for the additional system and analytics daemon lists.
 - [libimobiledevice][libimobiledevice] for backup/restore library
+- [simpleidevice][simpleidevice] for the native device/backup/restore engine
 - [Qt Company][QtGitHub] for the PySide6 GUI library.
 - [FFmpeg contributors][FFmpegGitHub] for video processing.
 - [PyAV contributors][PyAVGitHub] for the FFmpeg bindings.

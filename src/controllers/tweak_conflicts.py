@@ -4,8 +4,7 @@ import plistlib
 from copy import deepcopy
 from dataclasses import dataclass
 
-from src.tweaks.candidate_preferences import InstalledAppSuggestionsBlacklist
-from src.tweaks.registry import SPECS_BY_ID
+from src.tweaks.registry import SPECS_BY_ID, InstalledAppSuggestionsBlacklist
 from src.tweaks.store import ChangeBus
 from src.tweaks.tweak_classes import (
     AdvancedPlistTweak,

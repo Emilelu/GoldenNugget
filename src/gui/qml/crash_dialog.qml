@@ -77,11 +77,23 @@ Rectangle {
         }
 
         ScrollView {
+            id: summaryScroll
             Layout.fillWidth: true
             Layout.preferredHeight: 64
             clip: true
-            ScrollBar.horizontal.policy: ScrollBar.AsNeeded
-            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+            ScrollBar.horizontal: AppScrollBar {
+                parent: summaryScroll
+                orientation: Qt.Horizontal
+                x: summaryScroll.leftPadding
+                y: summaryScroll.height - height
+                width: summaryScroll.availableWidth
+            }
+            ScrollBar.vertical: AppScrollBar {
+                parent: summaryScroll
+                x: summaryScroll.width - width
+                y: summaryScroll.topPadding
+                height: summaryScroll.availableHeight
+            }
 
             TextArea {
                 id: summaryArea
@@ -101,11 +113,23 @@ Rectangle {
         }
 
         ScrollView {
+            id: detailsScroll
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            ScrollBar.horizontal.policy: ScrollBar.AsNeeded
-            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+            ScrollBar.horizontal: AppScrollBar {
+                parent: detailsScroll
+                orientation: Qt.Horizontal
+                x: detailsScroll.leftPadding
+                y: detailsScroll.height - height
+                width: detailsScroll.availableWidth
+            }
+            ScrollBar.vertical: AppScrollBar {
+                parent: detailsScroll
+                x: detailsScroll.width - width
+                y: detailsScroll.topPadding
+                height: detailsScroll.availableHeight
+            }
 
             TextArea {
                 id: detailsArea

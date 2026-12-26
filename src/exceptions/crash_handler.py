@@ -46,11 +46,10 @@ import traceback
 from typing import Callable, Optional
 from urllib.parse import quote
 
-# The native device engine is optional for *reporting*. A partial bundle (the
-# 10.0 Windows beta shipped without the simpleidevice submodules) or a CLI-only
-# install must still be able to classify and print an error: importing the
-# class unconditionally raised ModuleNotFoundError at import time and killed the
-# app before it could write a log or show the crash dialog.
+# The native device engine is optional for *reporting*. A partial bundle or a
+# CLI-only install must still be able to classify and print an error: importing
+# the class unconditionally raised ModuleNotFoundError at import time and killed
+# the app before it could write a log or show the crash dialog.
 try:
     from simpleidevice.exceptions import NotEnoughDiskSpaceError
 except Exception:

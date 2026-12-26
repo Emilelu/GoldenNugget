@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QCoreApplication, QObject, Slot
 
+from src.gui.ios.nav_scroll import NavScrollSync
 from src.gui.ios.settings_model import SettingsListModel
 from src.gui.qml_support import QmlPage
 
@@ -58,8 +59,12 @@ class SettingsController(QObject):
     def search(self, text: str) -> None:
         self._page._on_search(text)
 
+    @Slot(int)
+    def setTopRow(self, row: int) -> None:
+        self._page._set_nav_top_row(row)
 
-class SettingsListView(QmlPage):
+
+class SettingsListView(NavScrollSync, QmlPage):
     """QML view: the search field and the settings list (``settings_list.qml``)."""
 
     def __init__(self, model: SettingsListModel, controller: SettingsController,
@@ -67,12 +72,14 @@ class SettingsListView(QmlPage):
         from awesomeui.liquid.controls import PAGE_BOTTOM_INSET
 
         self._model = model
+        self._reset_nav_scroll()
         super().__init__(
             engine,
             "settings_list.qml",
             {
                 "settingsModel": model,
                 "settingsController": controller,
+                "rowReceiver": controller,
                 "emptyHint": "",
                 "wholeCardToggle": False,
                 "searchPlaceholder": _tr("Search settings…"),

@@ -59,7 +59,7 @@ Item {
             buttons: [
                 { text: qsTr("Open Tweaks page"), onClicked: function() { root.controller.navTo(1) } },
                 { text: qsTr("Open Settings page"), onClicked: function() { root.controller.navTo(4) } },
-                { text: qsTr("Open Apply page"), onClicked: function() { root.controller.navTo(6) } },
+                { text: qsTr("Open Apply card"), onClicked: function() { root.controller.navTo(6) } },
             ]
         }
 

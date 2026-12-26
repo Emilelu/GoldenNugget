@@ -28,6 +28,7 @@ from PySide6.QtWidgets import QDialog
 
 from awesomeui.liquid.controls import PAGE_BOTTOM_INSET
 from src.gui.ios.compat import device_family, is_tweak_compatible
+from src.gui.ios.nav_scroll import NavScrollSync
 from src.gui.ios.tweak_categories import (
     BOTTOM_TWEAK_CATEGORIES,
     SPRINGBOARD_GROUPS,
@@ -81,6 +82,10 @@ class TweakPageController(QObject):
     def setFilter(self, mode: str) -> None:
         self._owner._set_filter(mode)
 
+    @Slot(int)
+    def setTopRow(self, row: int) -> None:
+        self._owner._set_nav_top_row(row)
+
     @Property(str, notify=filterChanged)
     def filterMode(self) -> str:
         return self._owner._filter_mode
@@ -89,12 +94,13 @@ class TweakPageController(QObject):
         self.filterChanged.emit()
 
 
-class QmlTweaksContent(QmlPage):
+class QmlTweaksContent(NavScrollSync, QmlPage):
     """Search, guide card and the QML list — the body of the Tweaks page."""
 
     def __init__(self, window, sections=None, parent=None):
         self.window = window
         self.sections = sections
+        self._reset_nav_scroll()
         self._rows: list[TweakRow] = []
         self._solarium_visible = None
         self._tweak_info_dialog = None
@@ -117,6 +123,7 @@ class QmlTweaksContent(QmlPage):
             {
                 "tweakModel": self.model,
                 "tweakController": self.controller,
+                "rowReceiver": self.controller,
                 "iconVersion": self._icon_version,
                 "emptyHint": "",
                 "searchPlaceholder": _tr("Search tweaks…"),
@@ -161,6 +168,7 @@ class QmlTweaksContent(QmlPage):
 
     def rebuild(self):
         self._rows = self._build_rows()
+        self._reset_nav_scroll()
         self.model.set_rows(self._rows)
         self._refresh_counts()
         self._apply_filter()
@@ -187,13 +195,35 @@ class QmlTweaksContent(QmlPage):
             self.prepare_content()
         categories: list = []
         seen = set()
-        for row in self.model.rows():
+        for row in self._rows:
             if row.kind != HEADER or row.category in seen:
                 continue
             seen.add(row.category)
             categories.append((row.title, lambda name=row.category:
                                self.jump_to_category(name)))
         return categories
+
+    def _nav_index_for_row(self, row_index: int) -> int:
+        rows = self.model.rows()
+        if not (0 <= row_index < len(rows)):
+            return -1
+        category = None
+        for index in range(row_index, -1, -1):
+            if rows[index].kind == HEADER:
+                category = rows[index].category
+                break
+        if category is None:
+            return -1
+        keys: list[str] = []
+        seen = set()
+        for row in self._rows:
+            if row.kind == HEADER and row.category not in seen:
+                seen.add(row.category)
+                keys.append(row.category)
+        try:
+            return keys.index(category)
+        except ValueError:
+            return -1
 
     def jump_to_category(self, category: str) -> None:
         for index, row in enumerate(self.model.rows()):

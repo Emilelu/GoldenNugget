@@ -42,7 +42,12 @@ Rectangle {
                 contentWidth: availableWidth
 
                 ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-                ScrollBar.vertical.policy: ScrollBar.AsNeeded
+                ScrollBar.vertical: AppScrollBar {
+                    parent: plainScroll
+                    x: plainScroll.width - width
+                    y: plainScroll.topPadding
+                    height: plainScroll.availableHeight
+                }
 
                 TextArea {
                     width: plainScroll.availableWidth
@@ -111,6 +116,8 @@ Rectangle {
                     model: applyPreviewController.rows
                     boundsBehavior: Flickable.StopAtBounds
                     cacheBuffer: 400
+
+                    ScrollBar.vertical: AppScrollBar {}
 
                     SmoothWheel {
                         flickable: rowsList

@@ -68,6 +68,8 @@ Rectangle {
         boundsBehavior: Flickable.StopAtBounds
         cacheBuffer: 400
 
+        ScrollBar.vertical: AppScrollBar {}
+
         // One wheel notch scrolls further than the stock Flickable step.
         SmoothWheel {
             flickable: list

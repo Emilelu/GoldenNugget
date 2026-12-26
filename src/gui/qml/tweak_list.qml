@@ -18,6 +18,43 @@ Item {
         jumpTarget = -1
     }
 
+    // Report the top visible row so the shared header highlights the category
+    // the user is actually looking at (rowReceiver is set by tweaks_qml.py).
+    property int _lastTopRow: -2
+    function reportTopRow(force) {
+        if (!visible)
+            return
+        var row = -1
+        if (list.count > 0) {
+            if (list.contentHeight > list.height
+                    && list.contentY + list.height >= list.contentHeight - 1) {
+                row = list.count - 1
+            } else {
+                // ListView places a header at negative content coordinates
+                // (contentY starts at -headerHeight), so clamp the probe to
+                // the first model row instead of looking into the header.
+                var top = Math.max(0, list.contentY + 1)
+                row = list.indexAt(1, top)
+                if (row < 0)
+                    row = 0
+            }
+        }
+        if (!force && row === _lastTopRow)
+            return
+        _lastTopRow = row
+        if (typeof rowReceiver !== "undefined" && rowReceiver)
+            rowReceiver.setTopRow(row)
+    }
+    onVisibleChanged: {
+        if (visible)
+            Qt.callLater(reportTopRow, true)
+    }
+    Component.onCompleted: Qt.callLater(reportTopRow, true)
+    Connections {
+        target: tweakModel
+        function onModelReset() { Qt.callLater(root.reportTopRow, true) }
+    }
+
     // ----- search + filter toolbar (page chrome, drawn in QML) -----
     Item {
         id: toolbar
@@ -88,6 +125,13 @@ Item {
         reuseItems: true
         boundsBehavior: Flickable.StopAtBounds
         cacheBuffer: 800
+
+        onContentYChanged: root.reportTopRow()
+        onCountChanged: root.reportTopRow(true)
+        onContentHeightChanged: root.reportTopRow()
+        onHeightChanged: root.reportTopRow()
+
+        ScrollBar.vertical: AppScrollBar {}
 
         // One wheel notch scrolls further than the stock Flickable step.
         SmoothWheel {
@@ -428,18 +472,6 @@ Item {
                 }
             }
         }
-    }
-
-    // ----- slim scroll indicator -----
-    Rectangle {
-        visible: list.contentHeight > list.height + 2
-        anchors.right: parent.right
-        anchors.rightMargin: 1
-        width: 4
-        radius: 2
-        color: themePalette.track
-        height: Math.max(40, list.height * list.height / Math.max(1, list.contentHeight))
-        y: (list.height - height) * (list.contentY / Math.max(1, list.contentHeight - list.height))
     }
 
     Text {

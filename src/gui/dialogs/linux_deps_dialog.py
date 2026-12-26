@@ -1,4 +1,4 @@
-"""Ask to install usbmuxd / libimobiledevice on Linux, then do it.
+"""Ask to install usbmuxd on Linux, then do it.
 
 The password is collected by the system (polkit's own dialog via ``pkexec``),
 so GoldenNugget never sees it. Only when polkit is missing does this fall back
@@ -176,7 +176,7 @@ def prompt_and_install(window, from_startup: bool = False) -> bool:
         QMessageBox.information(
             window, _tr("Install USB dependencies"),
             _tr("GoldenNugget could not recognise this Linux distribution. Install usbmuxd "
-                "and libimobiledevice with your package manager, make sure usbmuxd is running, "
+                "with your package manager, make sure it is running, "
                 "then check the connection again."))
         return False
 
@@ -185,8 +185,8 @@ def prompt_and_install(window, from_startup: bool = False) -> bool:
     box.setWindowTitle(_tr("Install USB dependencies"))
     if status.missing_packages:
         box.setText(_tr(
-            "GoldenNugget needs {0} to talk to an iPhone over USB, and they are not installed. "
-            "Install them now? The system will ask for your administrator password.").format(
+            "GoldenNugget needs {0} to talk to an iPhone over USB, and it is not installed. "
+            "Install it now? The system will ask for your administrator password.").format(
                 linux_deps.package_summary(status)))
     else:
         box.setText(_tr(
@@ -238,7 +238,7 @@ def prompt_and_install(window, from_startup: bool = False) -> bool:
         failure.setIcon(QMessageBox.Icon.Warning)
         failure.setWindowTitle(_tr("Install USB dependencies"))
         failure.setText(_tr(
-            "The installation failed. Install usbmuxd and libimobiledevice manually, "
+            "The installation failed. Install usbmuxd manually, "
             "or open the details to see what the package manager said."))
         failure.setDetailedText(result.output or "")
         failure.exec()

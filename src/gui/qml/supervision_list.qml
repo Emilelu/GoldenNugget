@@ -4,6 +4,7 @@
 // Row kinds: 0 section, 1 note, 2 switch, 3 value + mini buttons.
 
 import QtQuick
+import QtQuick.Controls
 
 Item {
     id: root
@@ -19,6 +20,8 @@ Item {
         spacing: 0
         boundsBehavior: Flickable.StopAtBounds
         cacheBuffer: 400
+
+        ScrollBar.vertical: AppScrollBar {}
 
         footer: Item {
             width: list.width

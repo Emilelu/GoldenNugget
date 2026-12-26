@@ -24,3 +24,4 @@ numpy==2.5.5
 pillow-heif==1.7.0; sys_platform == 'linux'
 cffi>=1.17.0
 requests
+simpleidevice==1.4.1

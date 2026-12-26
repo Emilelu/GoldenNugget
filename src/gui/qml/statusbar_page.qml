@@ -20,6 +20,7 @@ Rectangle {
             Layout.leftMargin: 16
             Layout.rightMargin: 16
             Layout.topMargin: 16
+            Layout.bottomMargin: 8
             spacing: 10
 
             // ----- master switch card -----

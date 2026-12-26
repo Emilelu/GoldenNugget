@@ -20,6 +20,39 @@ Item {
         jumpTarget = -1
     }
 
+    // Report the top visible row so the shared header highlights the category
+    // the user is actually looking at (rowReceiver is set by settings_qml.py).
+    property int _lastTopRow: -2
+    function reportTopRow(force) {
+        if (!visible)
+            return
+        var row = -1
+        if (list.count > 0) {
+            if (list.contentHeight > list.height
+                    && list.contentY + list.height >= list.contentHeight - 1) {
+                row = list.count - 1
+            } else {
+                row = list.indexAt(1, Math.max(0, list.contentY + 1))
+                if (row < 0)
+                    row = 0
+            }
+        }
+        if (!force && row === _lastTopRow)
+            return
+        _lastTopRow = row
+        if (typeof rowReceiver !== "undefined" && rowReceiver)
+            rowReceiver.setTopRow(row)
+    }
+    onVisibleChanged: {
+        if (visible)
+            Qt.callLater(reportTopRow, true)
+    }
+    Component.onCompleted: Qt.callLater(reportTopRow, true)
+    Connections {
+        target: settingsModel
+        function onModelReset() { Qt.callLater(root.reportTopRow, true) }
+    }
+
     // ----- search field (page chrome, drawn here instead of a QLineEdit) -----
     Item {
         id: searchBar
@@ -75,20 +108,13 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         cacheBuffer: 800
 
-        // Real, draggable scroll bar (the page is long: Advanced + developer).
-        ScrollBar.vertical: ScrollBar {
-            id: verticalBar
+        onContentYChanged: root.reportTopRow()
+        onCountChanged: root.reportTopRow(true)
+        onContentHeightChanged: root.reportTopRow()
+        onHeightChanged: root.reportTopRow()
+
+        ScrollBar.vertical: AppScrollBar {
             objectName: "settingsScrollBar"
-            policy: ScrollBar.AsNeeded
-            width: 10
-            padding: 2
-            background: Item {}
-            contentItem: Rectangle {
-                implicitWidth: 5
-                radius: 2.5
-                color: themePalette.track
-                opacity: verticalBar.pressed ? 1.0 : 0.7
-            }
         }
 
         // Room at the end so the last rows can scroll clear of the dock.

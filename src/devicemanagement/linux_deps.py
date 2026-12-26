@@ -1,10 +1,11 @@
 """Detect and install the Linux packages GoldenNugget needs to reach an iPhone.
 
-USB access goes through ``usbmuxd`` (the multiplexing daemon) and the
-libimobiledevice tools. Without them the device scan fails with
-``ConnectionFailedToUsbmuxdError``. This module works out what is missing,
-which package manager the distribution uses, and builds one privileged
-script that installs the packages and starts the daemon.
+USB access goes through ``usbmuxd`` (the multiplexing daemon). Without it
+the device scan fails with ``ConnectionFailedToUsbmuxdError``. The device
+engine itself ships inside the installed ``simpleidevice`` wheel, so only
+the daemon and its package are required here. This module works out what is
+missing, which package manager the distribution uses, and builds one
+privileged script that installs the package and starts the daemon.
 
 Privileges are never handled here: ``pkexec`` (polkit) shows the system's own
 password dialog, so the app never sees the password. Only when polkit is
@@ -22,22 +23,21 @@ from typing import Callable, Optional
 
 USBMUXD_SOCKET = "/var/run/usbmuxd"
 _BINARY_DIRS = ("/usr/bin", "/usr/sbin", "/usr/local/bin", "/usr/local/sbin", "/bin", "/sbin")
-_TOOLS = ("idevice_id", "ideviceinfo")
 
 _SYSTEMD_START = "systemctl start usbmuxd.service 2>/dev/null || true"
 
-# distro family -> (package manager install argv, usbmuxd package, tools package,
+# distro family -> (package manager install argv, usbmuxd package,
 #                   shell command that starts usbmuxd; failure is harmless)
 _FAMILIES = {
-    "arch": (["pacman", "-S", "--needed", "--noconfirm"], "usbmuxd", "libimobiledevice", _SYSTEMD_START),
-    "debian": (["apt-get", "install", "-y"], "usbmuxd", "libimobiledevice-utils", _SYSTEMD_START),
-    "fedora": (["dnf", "install", "-y"], "usbmuxd", "libimobiledevice-utils", _SYSTEMD_START),
-    "suse": (["zypper", "--non-interactive", "install"], "usbmuxd", "libimobiledevice-tools", _SYSTEMD_START),
-    # Alpine uses OpenRC; the tools live in libimobiledevice-progs.
-    "alpine": (["apk", "add"], "usbmuxd", "libimobiledevice-progs",
+    "arch": (["pacman", "-S", "--needed", "--noconfirm"], "usbmuxd", _SYSTEMD_START),
+    "debian": (["apt-get", "install", "-y"], "usbmuxd", _SYSTEMD_START),
+    "fedora": (["dnf", "install", "-y"], "usbmuxd", _SYSTEMD_START),
+    "suse": (["zypper", "--non-interactive", "install"], "usbmuxd", _SYSTEMD_START),
+    # Alpine uses OpenRC.
+    "alpine": (["apk", "add"], "usbmuxd",
                "rc-service usbmuxd start 2>/dev/null || true"),
     # Void uses runit: a service is enabled by linking it into /var/service.
-    "void": (["xbps-install", "-Sy"], "usbmuxd", "libimobiledevice",
+    "void": (["xbps-install", "-Sy"], "usbmuxd",
              "{ [ -e /var/service/usbmuxd ] || ln -s /etc/sv/usbmuxd /var/service/usbmuxd; } 2>/dev/null || true"),
 }
 _FAMILY_BY_ID = {
@@ -111,12 +111,10 @@ def check(family: Optional[str] = None) -> DependencyStatus:
     if not is_linux():
         return DependencyStatus(family=None)
     family = family if family is not None else detect_family()
-    _, usbmuxd_pkg, tools_pkg, _start = _FAMILIES.get(family, (None, "usbmuxd", "libimobiledevice", None))
+    _, usbmuxd_pkg, _start = _FAMILIES.get(family, (None, "usbmuxd", None))
     missing = []
     if not _find_binary("usbmuxd"):
         missing.append(usbmuxd_pkg)
-    if not any(_find_binary(tool) for tool in _TOOLS):
-        missing.append(tools_pkg)
     return DependencyStatus(
         family=family,
         missing_packages=missing,
@@ -132,7 +130,7 @@ def install_script(status: DependencyStatus) -> str:
     """
     if status.family not in _FAMILIES:
         raise ValueError("unsupported distribution")
-    install_argv, _usbmuxd, _tools, start_command = _FAMILIES[status.family]
+    install_argv, _usbmuxd, start_command = _FAMILIES[status.family]
     steps = ["set -e"]
     if status.missing_packages:
         steps.append(" ".join(install_argv + list(status.missing_packages)))

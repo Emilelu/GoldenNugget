@@ -32,11 +32,6 @@ def preload_backend():
             # widgets — ``src.devicemanagement`` is Qt-free by rule, and the
             # pmd3 services (the
             # single most expensive part) are already in sys.modules.
-            import os
-            import sys
-            _sid_python = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "simpleidevice", "python"))
-            if _sid_python not in sys.path:
-                sys.path.insert(0, _sid_python)
             import simpleidevice.exceptions
             import simpleidevice.service_connection
             from simpleidevice import ca, usbmux

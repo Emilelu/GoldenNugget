@@ -25,6 +25,9 @@ from src.tweaks.status_bar.status_bar_tweak import StatusBarTweak
 from src.tweaks.tweak_classes import (
     AdvancedPlistTweak,
     BasicPlistTweak,
+    SettingsBooleanTweak,
+    SettingsPreferenceTweak,
+    SettingsTextTweak,
 )
 from src.tweaks.tweak_names import TweakID
 from src.tweaks.tweaks import tweaks
@@ -423,7 +426,7 @@ class PresetManager:
         if isinstance(tweak, AdvancedPlistTweak):
             # Store only what the UI exposes / what would actually apply.
             data["value"] = tweak._filter_keys(tweak.value)
-        elif isinstance(tweak, (BasicPlistTweak,PosterKitOverrides)):
+        elif isinstance(tweak, (BasicPlistTweak, PosterKitOverrides, SettingsPreferenceTweak)):
             data["value"] = copy.deepcopy(tweak.value)
         elif isinstance(tweak, TemplatesTweak):
             data["templates"] = [t.path for t in tweak.templates]
@@ -503,9 +506,14 @@ class PresetManager:
                 # Drop keys not available in the UI (e.g. unknown daemons), so
                 # a stored preset can never re-enable hidden ones.
                 tweak.value = tweak._filter_keys(data["value"])
-        elif isinstance(tweak, (BasicPlistTweak,PosterKitOverrides)):
+        elif isinstance(tweak, (BasicPlistTweak,PosterKitOverrides, SettingsPreferenceTweak)):
             if "value" in data:
-                tweak.value = data["value"]
+                if isinstance(tweak, SettingsBooleanTweak):
+                    tweak.set_enabled(bool(data["value"]))
+                elif isinstance(tweak, SettingsTextTweak):
+                    tweak.set_value(data["value"], toggle_enabled=False)
+                else:
+                    tweak.value = data["value"]
         elif isinstance(tweak, TemplatesTweak):
             self._apply_templates(tweak, data)
         elif isinstance(tweak, StatusBarTweak):

@@ -209,8 +209,10 @@ Rectangle {
                         height: 32
                         width: categoryLabel.implicitWidth + 24
                         radius: 16
-                        color: index === root.selectedCategory
-                               ? themePalette.card
+                        readonly property bool selected:
+                            index === root.selectedCategory
+                        color: selected
+                               ? themePalette.accent
                                : categoryMouse.containsMouse
                                  ? themePalette.surfaceHover : "transparent"
 
@@ -218,7 +220,8 @@ Rectangle {
                             id: categoryLabel
                             anchors.centerIn: parent
                             text: modelData.label
-                            color: themePalette.text
+                            color: selected ? themePalette.onAccent
+                                            : themePalette.text
                             font.pixelSize: 12
                             font.weight: Font.DemiBold
                         }

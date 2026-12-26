@@ -214,7 +214,11 @@ class MainWindow(QtWidgets.QMainWindow, DeviceBarMixin, SettingsMixin,
         self._reserve_page("ios_daemons", lambda: IOSDaemonsPage(self))
         self._reserve_page("ios_settings", lambda: IOSSettingsPage(self))
         self._reserve_page("ios_statusbar", lambda: IOSStatusBarPage(self))
-        self._reserve_page("ios_apply", lambda: IOSApplyPage(self))
+        # Apply is a bottom card, not a stack page: keep an inert slot at
+        # index 6 so the numeric page indices above it stay stable, and build
+        # the card controller on first use (see ensure_apply_page).
+        self._page_names[6] = "ios_apply"
+        self.ios_pages.addWidget(PageLoadingSlot(self.ios_pages.qml_engine()))
         self._reserve_page("ios_springboard", lambda: IOSSectionPage(self, Section.SPRINGBOARD))
         self._reserve_page("ios_internal", lambda: IOSSectionPage(self, Section.INTERNAL))
         self._reserve_page("ios_liquidglass", lambda: IOSSectionPage(self, Section.LIQUID_GLASS))
@@ -433,11 +437,6 @@ class MainWindow(QtWidgets.QMainWindow, DeviceBarMixin, SettingsMixin,
         if stack.currentIndex() != current:
             stack.setCurrentIndex(current)
         setattr(self, name, page)
-        if name == "ios_apply" and hasattr(page, "set_busy"):
-            # The apply page mirrors live apply state, which may have changed
-            # while it did not exist yet (gate updates skip missing pages).
-            page.set_busy(self.apply_in_progress
-                          or getattr(self, '_cache_restore_in_progress', False))
         for method, args, kwargs in self._pending_page_calls.pop(name, ()):
             try:
                 getattr(page, method)(*args, **kwargs)
@@ -535,6 +534,14 @@ class MainWindow(QtWidgets.QMainWindow, DeviceBarMixin, SettingsMixin,
         """
         return self.__dict__.get(name)
 
+    def ensure_apply_page(self):
+        """Return the Apply bottom-card controller, building it on first use."""
+        page = self.__dict__.get("ios_apply")
+        if page is None:
+            page = IOSApplyPage(self)
+            self.ios_apply = page
+        return page
+
     def __getattr__(self, name: str):
         # QWidget raises AttributeError for unknown attributes; the reserved
         # page names resolve by building the page on first access.
@@ -569,8 +576,8 @@ class MainWindow(QtWidgets.QMainWindow, DeviceBarMixin, SettingsMixin,
                 self.settings.setValue("backup_prompt_done", True)
                 self._sync_settings()
 
-        # Linux: usbmuxd / libimobiledevice are required to see an iPhone.
-        # Offer to install them (the system asks for the password).
+        # Linux: usbmuxd is required to see an iPhone.
+        # Offer to install it (the system asks for the password).
         if "--test-mode" not in sys.argv:
             from src.gui.dialogs.linux_deps_dialog import (
                 prompt_and_install,

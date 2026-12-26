@@ -24,6 +24,15 @@ Rectangle {
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
+        ScrollBar.vertical: AppScrollBar {
+            anchors.right: parent.right
+            anchors.rightMargin: 4
+        }
+
+        SmoothWheel {
+            flickable: flick
+        }
+
         ColumnLayout {
             id: content
             x: 24

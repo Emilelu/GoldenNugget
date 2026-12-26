@@ -57,6 +57,8 @@ def theme_palette() -> dict:
         "accentHover": colors.accent_hover,
         "onAccent": colors.text_inverse,
         "track": colors.bg_tertiary,
+        "scrollbar": colors.scrollbar,
+        "scrollbarPressed": colors.scrollbar_pressed,
         "dangerText": colors.danger_text,
     }
 

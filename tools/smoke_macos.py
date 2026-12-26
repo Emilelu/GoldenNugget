@@ -38,9 +38,9 @@ from types import SimpleNamespace
 
 from src.gui.ios.daemons import IOSDaemonsContent
 
-# The in-process device engine is the whole point of the idevice branch: probe
-# it exactly the way Phase 0/Phase 3 do, so a bundle that would fail on the
-# first backup/restore can never ship.
+# The in-process device engine (supplied by the installed simpleidevice
+# wheel): probe it exactly the way Phase 0/Phase 3 do, so a bundle that would
+# fail on the first backup/restore can never ship.
 from src.restore.native_restore import engine_status
 from src.tweaks.tweak_loader import load_daemons
 

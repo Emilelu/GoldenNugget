@@ -86,6 +86,7 @@ from simpleidevice.developer import Developer
 from simpleidevice.exceptions import AppNotInstalledError
 from simpleidevice.services.house_arrest import HouseArrestService
 from simpleidevice.services.installation_proxy import InstallationProxyService
+
 from src.devicemanagement.session import lockdown_session
 from src.exceptions.nugget_exception import NuggetException
 
@@ -123,25 +124,13 @@ LATEST_RELEASE_API = (
 def _zsign_relative_candidates() -> tuple[Path, ...]:
     binary = Path("zsign.exe" if sys.platform == "win32" else "zsign")
     base = getattr(sys, "_MEIPASS", None)
-    candidates: list[Path] = []
-    if base:
-        candidates.append(Path(base) / binary)
-        candidates.append(Path(base) / "tools" / binary)
-        candidates.append(Path(base) / "idevice" / binary)
-    repo_root = Path(__file__).resolve().parents[2]
-    candidates.append(repo_root / "src" / "simpleidevice" / "build" / "tools" / binary)
-    candidates.append(repo_root / "src" / "simpleidevice" / "tools" / binary)
-    candidates.append(repo_root / "src" / "simpleidevice" / "3rd_party" / "zsign" / "bin" / binary)
-    candidates.append(repo_root / "idevice" / binary)
-    # Sibling checkout of simpleidevice (dev environment).
-    sibling = repo_root.parent / "simpleidevice"
-    candidates.append(sibling / "build" / "tools" / binary)
-    candidates.append(sibling / "3rd_party" / "zsign" / "bin" / binary)
-    return tuple(candidates)
+    if not base:
+        return ()
+    return (Path(base) / binary, Path(base) / "tools" / binary)
 
 
 def find_zsign(override: str | None = None) -> str | None:
-    """Resolve the ``zsign`` binary shipped with simpleidevice, or ``None``."""
+    """Resolve ``zsign`` from an override, PATH, or a bundled copy."""
     candidates = [override, shutil.which("zsign"), *(str(p) for p in _zsign_relative_candidates())]
     for candidate in candidates:
         if candidate and os.path.isfile(candidate) and os.access(candidate, os.X_OK):
@@ -171,7 +160,7 @@ async def sign_ipa(
     zsign = find_zsign()
     if not zsign:
         raise NuggetException(
-            "The zsign signer was not found. Build simpleidevice (zsign) first.")
+            "The zsign signer was not found. Install zsign or set its path.")
     args: list[str] = []
     if cert_file:
         args += ["-c", cert_file]

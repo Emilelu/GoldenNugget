@@ -1,10 +1,9 @@
-"""Restore Defaults section picker dialog (QML view)."""
-
+"""Restore Defaults section picker shown inside the bottom card."""
 
 from PySide6.QtCore import Property, QCoreApplication, QObject, Signal, Slot
 
 from src.gui.pages.pages_list import Page, get_resettable_pages
-from src.gui.qml_support import QmlWindow
+from src.gui.qml_support import QmlPage
 from src.gui.theme.theme_manager import connect_visible_theme
 
 
@@ -82,12 +81,13 @@ class _ResetController(QObject):
 
     @Slot()
     def restore(self) -> None:
-        if self._dialog.selected_pages:
-            self._dialog.accept()
+        # Kept for compatibility: the QML emits done(1) directly on click.
+        pass
 
     @Slot()
     def cancel(self) -> None:
-        self._dialog.reject()
+        # Kept for compatibility: the QML emits done(0) directly on click.
+        pass
 
 
 class _ResetButtonProxy:
@@ -169,29 +169,37 @@ class _ResetButtonBoxProxy:
         return [self._ok, self._cancel]
 
 
-class ResetDialog(QmlWindow):
-    def __init__(self, device_manager, apply_reset=lambda x: None, parent=None):
+class ResetDialog:
+    """Restore Defaults section picker shown inside the bottom card.
+
+    ``exec()`` shows the picker in the shared bottom card (modal, via a local
+    event loop) and returns 1 when the user restores, 0 when cancelled, or -1
+    when closed without a choice. The caller is responsible for calling
+    ``apply_reset(selected_pages)`` when the result is 1.
+    """
+
+    def __init__(self, device_manager, apply_reset=lambda x: None,
+                 window=None, parent=None):
         self.device_manager = device_manager
         self.apply_reset = apply_reset
+        self.window = window or parent
         self.selected_pages: list[Page] = []
         pages = get_resettable_pages(self.device_manager)
         self._controller = _ResetController(self, pages)
-        super().__init__(
+        engine = self.window.ios_pages.qml_engine() if self.window else None
+        self._page = QmlPage(
+            engine,
             "reset_dialog.qml",
             {"resetController": self._controller},
-            parent=parent,
-            title=_tr('Restore Defaults'),
-            size=(560, 540),
-            clear_color="bg_elevated",
+            parent=self.window,
         )
         self._controller.setParent(self)
-        self.setMinimumWidth(520)
         self.buttonBox = _ResetButtonBoxProxy(self)
         self._retheme()
         connect_visible_theme(self)
 
     def _retheme(self):
-        self.apply_theme()
+        self._page.apply_theme()
 
     def toggle_page(self, checked: bool, page: Page):
         if checked:
@@ -205,6 +213,16 @@ class ResetDialog(QmlWindow):
             self._controller.notify()
 
     def accept(self):
-        super().accept()
         if self.selected_pages:
             self.apply_reset(self.selected_pages)
+
+    def reject(self):
+        pass
+
+    def exec(self) -> int:
+        dock = getattr(self.window, "bottom_navigation", None) if self.window else None
+        card = getattr(dock, "bottom_card", None) if dock else None
+        if card is None:
+            return -1
+        return card.show_content_modal(
+            _tr('Restore Defaults'), self._page.item)

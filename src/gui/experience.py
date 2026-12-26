@@ -160,7 +160,7 @@ class LiquidExperience(QObject):
             home.apply_btn.clicked.disconnect(home.open_apply_classic)
         except (RuntimeError, TypeError):
             pass
-        home.apply_btn.clicked.connect(self.restore.activate)
+        home.apply_btn.clicked.connect(self.window.apply_tweaks_clicked)
         self.restore_button=home.restore_btn
         from src.gui.liquid.restore_changes_panel import RestoreChangesPanel
         self.restore_changes_panel=RestoreChangesPanel(self.window)

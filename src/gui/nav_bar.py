@@ -65,11 +65,19 @@ class NavBar(QmlPage):
         if not (0 <= index < len(self._categories)):
             return
         self.selection_started = time.monotonic()
-        self._selected = index
-        self.item.setProperty("selectedCategory", index)
+        self.set_selected_category(index)
         callback = self._categories[index][1]
         if callable(callback):
             callback()
+
+    def set_selected_category(self, index: int) -> None:
+        """Highlight one category pill without invoking its jump callback."""
+        if not (isinstance(index, int) and 0 <= index < len(self._categories)):
+            index = -1
+        if index == self._selected:
+            return
+        self._selected = index
+        self.item.setProperty("selectedCategory", index)
 
     def _right_action(self, index: int) -> None:
         if 0 <= index < len(self._right_actions):
@@ -94,10 +102,12 @@ class NavBar(QmlPage):
         self._back_visible = bool(visible)
         self.item.setProperty("backVisible", self._back_visible)
 
-    def set_categories(self, categories) -> None:
+    def set_categories(self, categories, selected: int = -1) -> None:
         self._categories = list(categories or ())
-        self._selected = -1
-        self.item.setProperty("selectedCategory", -1)
+        if not (isinstance(selected, int) and 0 <= selected < len(self._categories)):
+            selected = -1
+        self._selected = selected
+        self.item.setProperty("selectedCategory", selected)
         self.item.setProperty("categories", [
             {"label": label} for label, _ in self._categories])
 

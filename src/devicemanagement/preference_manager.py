@@ -18,12 +18,49 @@ class PreferenceManager:
         self.use_backup_cache = True
         self.use_afc_media = True
         self.skip_setup = True
-        self.supervised = False
-        self.organization_name = ""
+        # supervised / organization_name read through to the Settings store
+        # when available; the in-memory fallbacks keep pref_manager usable
+        # before the settings store is attached.
+        self._supervised = False
+        self._organization_name = ""
         # Write the "AutoSave" preset on every tweak change and load it back on
         # startup. Turning it off stops both halves; the preset file itself is
         # left alone so an existing one can still be loaded by hand.
         self.tweak_autosave = True
+
+    # supervised / organization_name now live in the Settings store (keys
+    # "supervised" / "organization_name") — the same store the tweak
+    # instances write — so pref reads see every change. When no settings
+    # store is attached (headless pref_manager), fall back to the
+    # in-memory values so assignments keep working.
+    @property
+    def supervised(self) -> bool:
+        if self.settings is not None:
+            return bool(self.settings.value("supervised", False, type=bool))
+        return self._supervised
+
+    @supervised.setter
+    def supervised(self, value: bool) -> None:
+        if self.settings is not None:
+            self.settings.setValue("supervised", bool(value))
+        else:
+            self._supervised = bool(value)
+
+    @property
+    def organization_name(self) -> str:
+        if self.settings is not None:
+            value = self.settings.value("organization_name", "", type=str)
+            return value if isinstance(value, str) else ""
+        return self._organization_name
+
+    @organization_name.setter
+    def organization_name(self, value: str) -> None:
+        if not isinstance(value, str):
+            value = "" if value is None else str(value)
+        if self.settings is not None:
+            self.settings.setValue("organization_name", value)
+        else:
+            self._organization_name = value
 
     # PosterBoard Configuration Database Saving
     def get_pbconfigs_prefs() -> Settings:

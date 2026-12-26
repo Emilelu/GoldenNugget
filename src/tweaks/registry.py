@@ -5,13 +5,23 @@ value, UI kind) lives here exactly once. ``tweak_loader`` builds the runtime
 instances from these specs and the iOS tweaks page renders its rows from
 them — adding a tweak means adding one entry here.
 """
+import asyncio
 from dataclasses import dataclass
+from datetime import datetime
 from enum import Enum
 from typing import Callable, Optional
 
 from src.utils.i18n import QT_TRANSLATE_NOOP
 
 from .basic_plist_locations import FileLocation
+from .preference_validation import valid_bundle_identifier
+from .tweak_classes import (
+    BasicPlistTweak,
+    HandoffPreferenceTweak,
+    SettingsBooleanTweak,
+    SettingsTextTweak,
+    TriStateBooleanPlistTweak,
+)
 from .tweak_classes import experimental_domain_boolean as _experimental_domain_boolean
 from .tweak_names import TweakID
 
@@ -21,6 +31,7 @@ class Section(Enum):
     LIQUID_GLASS = "Liquid Glass"
     SPRINGBOARD = "SpringBoard"
     INTERNAL = "Internal Options"
+    SUPERVISION = "Supervision"
 
 
 class Kind(Enum):
@@ -40,6 +51,7 @@ SECTION_FEATURES: dict[Section, str] = {
     Section.LIQUID_GLASS: "Liquid Glass",
     Section.SPRINGBOARD: "Springboard",
     Section.INTERNAL: "Internal",
+    Section.SUPERVISION: "Supervision",
 }
 
 
@@ -155,6 +167,270 @@ def _siri_ai(action):
     from .siri_ai import SiriAITweak
     return SiriAITweak(action)
 
+
+# --- Candidate preference tweaks used by opt-in catalog entries ---
+
+class DuoLimitedResizingApp(BasicPlistTweak):
+    def __init__(self):
+        super().__init__(FileLocation.springboardPreferencesHomeDomain,
+                         'SBBundleIdentifiersToForceSupportLimitedResizing', value='')
+
+    @staticmethod
+    def _validate(value):
+        if not valid_bundle_identifier(value):
+            raise ValueError('Enter one app bundle identifier, such as com.example.app.')
+
+    def set_value(self, value, toggle_enabled=True):
+        self._validate(value)
+        super().set_value(value, toggle_enabled)
+
+    def apply_tweak(self, other_tweaks):
+        if self.enabled:
+            self._validate(self.value)
+            other_tweaks.setdefault(self.file_location, {})[self.key] = [self.value] if self.value else []
+        return other_tweaks
+
+
+class NestedNumericPreference(BasicPlistTweak):
+    def __init__(self, location, key, child, value, minimum, maximum, *, integral=False):
+        super().__init__(location, key, value=value)
+        self.child = child
+        self.minimum = minimum
+        self.maximum = maximum
+        self.integral = integral
+
+    def set_value(self, value, toggle_enabled=True):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError('This preference requires a number.')
+        if not self.minimum <= value <= self.maximum or self.integral and int(value) != value:
+            raise ValueError('The preference value is outside its allowed range.')
+        super().set_value(int(value) if self.integral else float(value), toggle_enabled)
+
+    def apply_tweak(self, other_tweaks):
+        if self.enabled:
+            if isinstance(self.value, bool) or not isinstance(self.value, (int, float)):
+                raise ValueError('This preference requires a number.')
+            if not self.minimum <= self.value <= self.maximum or self.integral and int(self.value) != self.value:
+                raise ValueError('The preference value is outside its allowed range.')
+            target = other_tweaks.setdefault(self.file_location, {}).setdefault(self.key, {})
+            if not isinstance(target, dict):
+                raise ValueError('The destination preference must be a dictionary.')
+            target[self.child] = int(self.value) if self.integral else float(self.value)
+        return other_tweaks
+
+
+class DiagnosticTrackerDates(BasicPlistTweak):
+    def __init__(self):
+        super().__init__(FileLocation.diagnosticExtensionTracker, 'com.apple.DiagnosticExtensions.extensionTracker')
+
+    def apply_tweak(self, other_tweaks):
+        if self.enabled:
+            tracker = other_tweaks.setdefault(self.file_location, {}).setdefault(self.key, {})
+            activity = tracker.setdefault('XPCActivity', {})
+            activity.update(EarliestExpirationDate=datetime(4001, 1, 1),
+                            XPCActivityScheduledDate=datetime(4001, 1, 1, 2))
+        return other_tweaks
+
+
+class InstalledAppSuggestionsBlacklist(BasicPlistTweak):
+    def __init__(self):
+        super().__init__(FileLocation.suggestionsPreferencesHomeDomain, 'AppCanShowSiriSuggestionsBlacklist')
+        self._bundle_ids = None
+
+    def preference_reset_paths(self):
+        return {self.file_location: ((self.key,),)}
+
+    async def prepare_for_device(self, udid):
+        self._bundle_ids = None
+        if not self.enabled:
+            return
+        if not udid:
+            raise ValueError('Select a connected device before collecting its apps.')
+        from simpleidevice.services.installation_proxy import InstallationProxyService
+
+        from src.devicemanagement.session import lockdown_session
+        async def fetch():
+            async with lockdown_session(udid) as lockdown:
+                async with InstallationProxyService(lockdown=lockdown) as service:
+                    return await service.get_apps(application_type='Any', calculate_sizes=False)
+        apps = await asyncio.wait_for(fetch(), timeout=30)
+        if not isinstance(apps, dict):
+            raise ValueError('Could not read the selected device’s installed apps.')
+        bundle_ids = sorted({key for key in apps if isinstance(key, str) and key and not any(char.isspace() for char in key)})
+        if not bundle_ids:
+            raise ValueError('No app bundle IDs were returned; the suggestions list was not written.')
+        self._bundle_ids = bundle_ids
+
+    def apply_tweak(self, other_tweaks):
+        if self.enabled:
+            if self._bundle_ids is None:
+                raise ValueError('Collect the selected device’s installed apps before building this preference.')
+            other_tweaks.setdefault(self.file_location, {})[self.key] = list(self._bundle_ids)
+            self._bundle_ids = None
+        return other_tweaks
+
+
+class MailSearchReceiverPreference(TriStateBooleanPlistTweak):
+    def __init__(self):
+        super().__init__(FileLocation.coreSpotlightUIPreferencesHomeDomain,
+                         'CSReceiverBundleIdentifierState', on_value=False)
+
+    def apply_tweak(self, other_tweaks):
+        if self.enabled:
+            states = other_tweaks.setdefault(self.file_location, {}).setdefault(self.key, {})
+            states['com.apple.email.SearchIndexer'] = self.value
+        return other_tweaks
+
+
+class MailSearchTaskBaseDate(BasicPlistTweak):
+    def __init__(self):
+        super().__init__(FileLocation.backgroundSystemTaskPreferencesHomeDomain, 'ActivityBaseDates')
+
+    def apply_tweak(self, other_tweaks):
+        if self.enabled:
+            dates = other_tweaks.setdefault(self.file_location, {}).setdefault(self.key, {})
+            dates['com.apple.email.searchIndexerBGTask'] = datetime(4001, 1, 1)
+        return other_tweaks
+
+
+# --- Catalog factory helpers ---
+
+def _duo_limited_resizing():
+    return DuoLimitedResizingApp()
+
+
+def _keyboard_image_caching():
+    from .tweak_classes import TriStateBooleanPlistTweak
+
+    return TriStateBooleanPlistTweak(
+        FileLocation.keyboardSettingsHomeDomain,
+        "KeyboardCachingDisabled",
+        on_value=False,
+    )
+
+
+def _system_setting(location, key, requested):
+    from .tweak_classes import TriStateBooleanPlistTweak
+
+    return TriStateBooleanPlistTweak(location, key, on_value=requested)
+
+
+def _glass_legibility():
+    from .tweak_classes import GlassLegibilityTweak
+
+    return GlassLegibilityTweak()
+
+
+def _tri_state_boolean(location, key):
+    from .tweak_classes import TriStateBooleanPlistTweak
+
+    return TriStateBooleanPlistTweak(location, key)
+
+
+def _candidate_headphone_limit():
+    return NestedNumericPreference(
+        FileLocation.celestialPreferencesHomeDomain,
+        "volumeLimits",
+        "Headphone",
+        1.0,
+        0.0,
+        1.0,
+    )
+
+
+def _candidate_watchdog_timeout():
+    return NestedNumericPreference(
+        FileLocation.springboardPreferencesHomeDomain,
+        "FBLaunchWatchdogExceptions",
+        "com.apple.Spotlight",
+        60,
+        1,
+        600,
+        integral=True,
+    )
+
+
+def _candidate_tracker_dates():
+    return DiagnosticTrackerDates()
+
+
+def _all_app_suggestions_blacklist():
+    return InstalledAppSuggestionsBlacklist()
+
+
+def _mail_search_receiver():
+    return MailSearchReceiverPreference()
+
+
+def _mail_search_task_date():
+    return MailSearchTaskBaseDate()
+
+
+_UNVERIFIED_GLOBAL_WARNING = (
+    "This reader uses standardUserDefaults. The global defaults domain is a "
+    "fallback behind each app's own settings, so app-specific values can override "
+    "this request. GoldenNugget stages the key in .GlobalPreferences.plist through "
+    "restore; device acceptance and behavior are unverified. No battery, memory, "
+    "or performance benefit is established. The value may alter app behavior. "
+    "Not Used omits a future write but does not remove a prior override."
+)
+
+
+def _research_swiftui_global_default(member, key, title, description):
+    return _research_swiftui_unverified_global_default(
+        member, key, title, description, _UNVERIFIED_GLOBAL_WARNING)
+
+
+def _research_swiftui_unverified_global_default(
+    member, key, title, description, warning
+):
+    # Same spec as _research_swiftui_global_default, but the caller supplies
+    # the warning text (an unverified reader claim instead of the fixed one).
+    from .tweak_classes import TriStateBooleanPlistTweak
+
+    return _t(
+        member,
+        Section.INTERNAL,
+        title,
+        FileLocation.globalPreferencesHomeDomain,
+        key,
+        value=None,
+        min_version="27.2",
+        experimental=True,
+        description=description,
+        warning=warning,
+        factory=lambda: TriStateBooleanPlistTweak(
+            FileLocation.globalPreferencesHomeDomain, key
+        ),
+    )
+
+
+def _research_swiftui_suite_default(member, key, title, description):
+    from .tweak_classes import TriStateBooleanPlistTweak
+
+    warning = (
+        "The reader uses the com.apple.SwiftUI defaults suite. GoldenNugget "
+        "stages this key in the matching HomeDomain preference file; actual "
+        "suite resolution, restore acceptance, and behavior are unverified. "
+        "No battery, memory, or performance benefit is established. The value "
+        "may alter visual behavior. Not Used omits a future write but does not "
+        "remove a prior override."
+    )
+    return _t(
+        member,
+        Section.INTERNAL,
+        title,
+        FileLocation.swiftuiPreferencesHomeDomain,
+        key,
+        value=None,
+        min_version="27.2",
+        experimental=True,
+        description=description,
+        warning=warning,
+        factory=lambda: TriStateBooleanPlistTweak(
+            FileLocation.swiftuiPreferencesHomeDomain, key
+        ),
+    )
 
 SPECS: tuple[TweakSpec, ...] = (
     _t(TweakID.PosterKitOverrides, Section.POSTERBOARD, 'PosterKit Wallpaper Settings',
@@ -1107,6 +1383,1196 @@ SPECS: tuple[TweakSpec, ...] = (
        'TableViewCellPrefetchingMode', value=-1, min_version='27.0', experimental=True,
        description='Requests disabling table-view cell prefetching using the reported internal UIKit preference.',
        warning='Reader, shared UIKit suite and integer -1 are user-reported for iOS 27.0, not independently verified here. Retail restore delivery and visible effects are unverified. May worsen scrolling or loading; battery and performance gains are not established. Disabling omits future writes and does not remove an applied override.'),
+    _t(
+        TweakID.DuoLimitedResizingApp,
+        Section.SPRINGBOARD,
+        "Duo: Enlarge a Legacy App",
+        FileLocation.springboardPreferencesHomeDomain,
+        "SBBundleIdentifiersToForceSupportLimitedResizing",
+        value="",
+        kind=Kind.TEXT,
+        bundle_identifier=True,
+        min_version="27.1",
+        supported_models=("iPhone19,4",),
+        iphone_only=True,
+        experimental=True,
+        factory=_duo_limited_resizing,
+        description="Requests limited resizing for one app without editing its IPA. Enter its bundle identifier. A side strip may remain.",
+        warning="Verified only in the iOS 27.1 Duo simulator. Physical-device restore acceptance and effect are unverified. Replaces the limited-resizing app list with this one app; an empty value writes an empty list. Disabling leaves the device unchanged. Restore defaults removes the override, not any previous custom list. Does not apply the SDK stamp or Discord edge fix.",
+    ),
+    _t(
+        TweakID.UIKitC2LowRefreshRateEnabled,
+        Section.INTERNAL,
+        "Allow Low-Refresh-Rate Animations",
+        FileLocation.uikitInternalPreferencesHomeDomain,
+        "C2LowRefreshRateEnabled",
+        value=True,
+        min_version="27.0",
+        experimental=True,
+        factory=lambda: _experimental_domain_boolean(
+            FileLocation.uikitInternalPreferencesHomeDomain,
+            "C2LowRefreshRateEnabled",
+            True,
+            False,
+        ),
+        description="Requests allowing eligible UIKit animations to use a lower refresh rate. Battery and performance effects are unknown.",
+        warning="UIKitCore contains this preference reader on iOS 27.0, but the plist delivery path and override behavior are unverified. Applying it may change animation smoothness; battery savings are not established.",
+    ),
+    _t(
+        TweakID.KeyboardImageCaching,
+        Section.INTERNAL,
+        "Keyboard Image Caching",
+        FileLocation.keyboardSettingsHomeDomain,
+        "KeyboardCachingDisabled",
+        value=False,
+        min_version="27.1",
+        max_version="27.99",
+        experimental=True,
+        factory=_keyboard_image_caching,
+        description="Enabled permits keyboard image caching; Disabled requests turning it off. Not Used leaves the preference untouched.",
+        warning="Domain and Boolean consumer traced in iOS 27.1 Simulator 24A94425. The key also appears in retained iOS 27.2 firmware, but physical-device restore delivery and visible effects are unverified. Caching may already be enabled by default, so enabling this may change nothing. Disabling caching may worsen responsiveness. Restart affected apps or the device after an accepted write. An unreadable or missing backup baseline blocks applying; no empty baseline is substituted. Not Used does not undo an earlier write; Restore defaults removes the override rather than restoring a prior custom value.",
+    ),
+    *(
+        _t(
+            member,
+            Section.INTERNAL,
+            title,
+            location,
+            key,
+            value=requested,
+            min_version="27.0",
+            max_version="27.99.99",
+            experimental=True,
+            factory=lambda location=location, key=key, requested=requested: (
+                _system_setting(location, key, requested)
+            ),
+            description=description,
+            warning="Preference reader and setter traced in Apple iOS 26.4 (23E254a) and iOS 27.0 (24A434) Simulator binaries. "
+            "Uses a numeric 0/1 preference. Delivery is restricted to iOS 27 current-baseline merging; "
+            "iOS 26 sparse writes could replace unrelated preferences and are not supported. "
+            "Physical-device restore delivery and visible effects are not verified. Restart the device after applying. "
+            "Not Used omits future writes; it does not undo an earlier apply. "
+            "Missing or unreadable current preference baselines still block applying safely.",
+        )
+        for member, title, location, key, requested, description in (
+            (
+                TweakID.SystemReduceMotion,
+                "System Settings: Reduce Motion",
+                FileLocation.accessibilityPreferencesHomeDomain,
+                "ReduceMotionEnabled",
+                1,
+                "Controls global Reduce Motion. Enabled requests On; Disabled requests Off.",
+            ),
+            (
+                TweakID.SystemReduceTransparency,
+                "System Settings: Reduce Transparency",
+                FileLocation.accessibilityPreferencesHomeDomain,
+                "EnhancedBackgroundContrastEnabled",
+                1,
+                "Controls global Reduce Transparency using the actual iOS EnhancedBackgroundContrastEnabled preference.",
+            ),
+            (
+                TweakID.SystemAutoplayAnimatedImages,
+                "System Settings: Stop Animated Image Autoplay",
+                FileLocation.accessibilityPreferencesHomeDomain,
+                "ReduceMotionAutoplayAnimatedImagesEnabled",
+                0,
+                "Enabled requests Auto-Play Animated Images Off. Disabled requests On.",
+            ),
+            (
+                TweakID.SystemAutoplayMessageEffects,
+                "System Settings: Stop Message Effect Autoplay",
+                FileLocation.accessibilityPreferencesHomeDomain,
+                "ReduceMotionAutoplayMessagesEffectsEnabled",
+                0,
+                "Enabled requests Auto-Play Message Effects Off. Disabled requests On.",
+            ),
+            (
+                TweakID.SystemAttentionAware,
+                "System Settings: Disable Attention Aware Features",
+                FileLocation.accessibilityPreferencesHomeDomain,
+                "AXSAttentionAwarenessFeatures",
+                0,
+                "Requests Attention Aware Features Off. This is not the separate Require Attention for Face ID setting.",
+            ),
+            (
+                TweakID.SystemLiveSpeech,
+                "System Settings: Disable Live Speech",
+                FileLocation.accessibilityPreferencesHomeDomain,
+                "LiveSpeechEnabled",
+                0,
+                "Requests Live Speech Off without deleting voices or changing Personal Voice sharing.",
+            ),
+            (
+                TweakID.HomeScreenReduceMotion,
+                "System Settings: Home Screen Motion Exception",
+                FileLocation.springboardPreferencesHomeDomain,
+                "ReduceMotionEnabled",
+                0,
+                "Enabled requests the SpringBoard/Home Screen per-app Reduce Motion override Off, without changing global Reduce Motion. "
+                "Does not replace the Settings app list of registered per-app overrides.",
+            ),
+        )
+    ),
+    _t(
+        TweakID.SystemRCSBusinessMessages,
+        Section.INTERNAL,
+        "System Settings: Disable RCS Business Messages",
+        FileLocation.madridPreferencesHomeDomain,
+        "RCSForBusinessEnabled",
+        value=False,
+        min_version="27.0",
+        max_version="27.99.99",
+        experimental=True,
+        factory=lambda: _system_setting(
+            FileLocation.madridPreferencesHomeDomain, "RCSForBusinessEnabled", False
+        ),
+        description="Enabled requests RCS business messages Off; Disabled requests On. Does not disable every Business Updates or Messages feature.",
+        warning="MessagesSettingsUI BusinessSettingsHelper setter traced in iOS 26.4 (23E254a) and 27.0 (24A434): "
+        "NSNumber numberWithBool -> CFPreferencesSetAppValue in com.apple.madrid, followed by synchronization and notification. "
+        "Physical-device restore acceptance and effect are unverified. Restart after applying. "
+        "Delivery is restricted to iOS 27 current-baseline merging; iOS 26 sparse writes are not supported. "
+        "A readable current backup baseline is required. Not Used omits future writes and does not undo an earlier apply.",
+    ),
+    _t(
+        TweakID.SystemSiriSharingSuggestions,
+        Section.INTERNAL,
+        "System Settings: Disable Siri Sharing Suggestions",
+        FileLocation.sharingPreferencesHomeDomain,
+        "SharingPeopleSuggestionsDisabled",
+        value=True,
+        min_version="27.0",
+        max_version="27.99.99",
+        experimental=True,
+        factory=lambda: _system_setting(
+            FileLocation.sharingPreferencesHomeDomain,
+            "SharingPeopleSuggestionsDisabled",
+            True,
+        ),
+        description="Enabled requests Siri suggestions when sharing Off. Disabled requests On. Does not disable search or Home Screen suggestions.",
+        warning="iOS 27.0 (24A434) SiriSettings SuggestionsProvider setShowWhenSharingEnabled traced: "
+        "NSUserDefaults suite com.apple.Sharing, setBool:forKey: SharingPeopleSuggestionsDisabled with the logical value inverted. "
+        "iOS 26 writer not verified. Physical-device restore delivery and effect are unverified. "
+        "Restart after applying. Current readable backup baseline required. Not Used does not undo an earlier apply.",
+    ),
+    _t(
+        TweakID.SystemMessageSummarization,
+        Section.INTERNAL,
+        "System Settings: Disable Message Summarization",
+        FileLocation.mobileSMSPreferencesHomeDomain,
+        "messageSummarizationEnabled",
+        value=False,
+        min_version="27.0",
+        max_version="27.99.99",
+        experimental=True,
+        requires_apple_intelligence=True,
+        factory=lambda: _system_setting(
+            FileLocation.mobileSMSPreferencesHomeDomain,
+            "messageSummarizationEnabled",
+            False,
+        ),
+        description="Requests Summarize Messages Off. Does not enable Apple Intelligence or change notification summaries.",
+        warning="iOS 27.0 IMGenerativeModelsAvailabilityProvider setter traced through IMSetDomainValueForKey to "
+        "CFPreferencesSetAppValue, using com.apple.MobileSMS and an NSNumber Boolean. Reader uses the same domain "
+        "and key. This exact HomeDomain plist exists in an older iPhone16,2 / 27.0.1 (24A446) backup, but "
+        "physical-device write acceptance and visible effect are unverified. A readable current baseline is "
+        "required. Not Used omits future writes; it does not undo an earlier apply.",
+    ),
+    *tuple(
+        _t(
+            member,
+            Section.INTERNAL,
+            title,
+            FileLocation.userActivityPreferencesHomeDomain,
+            key,
+            value=False,
+            min_version="27.0",
+            max_version="27.99.99",
+            experimental=True,
+            factory=HandoffPreferenceTweak,
+            description="Writes the supplied Handoff preference candidate as a Boolean. Not a verified Settings replacement.",
+            warning="User-supplied candidate; current iOS reader and writer are unverified. "
+            "Requires a readable current preference baseline and iOS 27 merged delivery. "
+            "The value may be ignored or overwritten. Not Used omits future writes, not an earlier override. "
+            "May affect Continuity features; no battery savings have been measured.",
+        )
+        for member, title, key in (
+            (
+                TweakID.HandoffAdvertisingCandidate,
+                "Disable Handoff",
+                "ActivityAdvertisingAllowed",
+            ),
+        )
+    ),
+    *(
+        _t(
+            TweakID.SystemLockScreenMessaging,
+            Section.INTERNAL,
+            "System Settings: Disable Reply with Message While Locked",
+            FileLocation.mobilePhonePreferencesHomeDomain,
+            "LockScreenMessaging",
+            value=False,
+            min_version="27.0",
+            max_version="27.99.99",
+            experimental=True,
+            factory=lambda: _system_setting(
+                FileLocation.mobilePhonePreferencesHomeDomain,
+                "LockScreenMessaging",
+                False,
+            ),
+            description="Experimental request to disable replying with a message while locked.",
+            warning="Key, Boolean type and domain come from an iOS 18.6 Settings declaration. "
+            "iOS 26/27 reader, writer, restore acceptance and effect are unverified. "
+            "Requires iOS 27 current-baseline merging. No authentication bypass. "
+            "Not Used omits future writes; it does not undo an earlier override.",
+        ),
+    ),
+
+    _t(
+        TweakID.BGAppKillDemo,
+        Section.INTERNAL,
+        "Fast App Termination (BGAppKillDemo)",
+        FileLocation.dasdAppResumePreferencesHomeDomain,
+        "BGAppKillDemo",
+        factory=lambda: _tri_state_boolean(
+            FileLocation.dasdAppResumePreferencesHomeDomain, "BGAppKillDemo"
+        ),
+        experimental=True,
+        min_version="13.0",
+        description="Disables apps from remaining suspended in the background (aggressive termination). Can reduce background activity but may increase launch times.",
+        warning="Older behavior; may not apply on modern iOS. Turning this on forces faster app termination and can break background tasks/continuity.",
+    ),
+    _t(
+        TweakID.SpotlightMetricsWriting,
+        Section.INTERNAL,
+        "Spotlight Metrics Writing",
+        FileLocation.spotlightKnowledgePreferencesHomeDomain,
+        "metricsWriting",
+        factory=lambda: _tri_state_boolean(
+            FileLocation.spotlightKnowledgePreferencesHomeDomain, "metricsWriting"
+        ),
+        experimental=True,
+        description="Disables Spotlight knowledge metrics writing to reduce background indexing/logging overhead.",
+        warning="Unverified on iOS 27; disabling metrics may affect Spotlight tuning/telemetry only.",
+    ),
+    _t(
+        TweakID.ICloudBackgroundTaskScheduling,
+        Section.INTERNAL,
+        "iCloud Background Task Scheduling",
+        FileLocation.itunesclouddPreferencesHomeDomain,
+        "ICBackgroundTaskScheduler",
+        factory=lambda: _tri_state_boolean(
+            FileLocation.itunesclouddPreferencesHomeDomain, "ICBackgroundTaskScheduler"
+        ),
+        experimental=True,
+        description="Controls iCloud background task scheduling. Research target only.",
+        warning="Complex structure; behavior unverified on modern iOS.",
+    ),
+    _research_swiftui_global_default(
+        TweakID.SwiftUIPersistentLazyStackCache,
+        "com.apple.SwiftUI.PersistentLazyStackCache",
+        "SwiftUI Persistent Lazy Stack Cache (Global Defaults)",
+        "Sets the traced Boolean reader through the global defaults fallback. Cache memory and recomputation tradeoffs are unknown.",
+    ),
+    _research_swiftui_global_default(
+        TweakID.SwiftUIHitTestingCache,
+        "com.apple.SwiftUI.HitTestingCache",
+        "SwiftUI Hit-Testing Cache (Global Defaults)",
+        "Sets the traced Boolean reader through the global defaults fallback. Hit-testing behavior and workload effects are unknown.",
+    ),
+    _research_swiftui_global_default(
+        TweakID.SwiftUIDisableAsyncRendering,
+        "com.apple.SwiftUI.DisableAsyncRendering",
+        "Disable SwiftUI Async Rendering (Global Defaults)",
+        "Sets the traced rendering Boolean through the global defaults fallback. Enabling the key requests disabling async rendering and may worsen responsiveness.",
+    ),
+    _research_swiftui_global_default(
+        TweakID.SwiftUIGestureContainers,
+        "com.apple.SwiftUI.GestureContainers",
+        "SwiftUI Gesture Containers (Global Defaults)",
+        "Sets the traced gesture-feature Boolean through the global defaults fallback. Gesture behavior changes are unknown.",
+    ),
+    _research_swiftui_global_default(
+        TweakID.SwiftUIUniversalGestureRelationships,
+        "com.apple.SwiftUI.UniversalGestureRelationships",
+        "SwiftUI Universal Gesture Relationships (Global Defaults)",
+        "Sets the traced gesture-feature Boolean through the global defaults fallback. Gesture precedence and behavior changes are unknown.",
+    ),
+    _research_swiftui_global_default(
+        TweakID.SwiftUIDisableRemoteEffects,
+        "com.apple.SwiftUI.DisableRemoteEffects",
+        "Disable SwiftUI Remote Effects (Global Defaults)",
+        "Sets the traced Boolean graph-input feature through the global defaults fallback. Which effects it disables and any resource impact are unknown.",
+    ),
+    _research_swiftui_unverified_global_default(
+        TweakID.SwiftUIEnableUnifiedLayoutResearch,
+        "com.apple.SwiftUI.EnableUnifiedLayout",
+        "SwiftUI Unified Layout (Experimental)",
+        "Research lead: the key appears in the iOS 27.2 RC SwiftUICore and UIKitCore binaries; a public reimplementation reports a standard-defaults reader. Apple reader behavior and performance effects are unverified.",
+        "The standard-defaults reader is reported by a third-party reimplementation, not verified in Apple device code. GoldenNugget stages this key in .GlobalPreferences.plist as a fallback; app-specific values can override it. Restore acceptance, default behavior, layout effects, and any battery, memory, or performance impact are unknown. It may change layout behavior. Use only for isolated testing; Not Used omits future writes but does not remove a prior override.",
+    ),
+    _research_swiftui_suite_default(
+        TweakID.SwiftUINewScrollEdgeEffectTag,
+        "NewScrollEdgeEffectTag",
+        "SwiftUI Scroll Edge Effect Tag",
+        "Sets the traced SwiftUI-suite Boolean. The effect appears presentation-related; resource impact is unknown.",
+    ),
+    _t(
+        TweakID.DisableMailSearchReceiver,
+        Section.SPRINGBOARD,
+        "Disable Mail Search Indexer Receiver",
+        FileLocation.coreSpotlightUIPreferencesHomeDomain,
+        "CSReceiverBundleIdentifierState",
+        factory=_mail_search_receiver,
+        experimental=True,
+        description="Writes false for com.apple.email.SearchIndexer inside CSReceiverBundleIdentifierState. Disabled writes true; Not Used leaves it alone. This may affect Mail search; current iOS behavior is unverified.",
+    ),
+    _t(
+        TweakID.DeferMailSearchTaskBaseDate,
+        Section.SPRINGBOARD,
+        "Defer Mail Search Task Base Date",
+        FileLocation.backgroundSystemTaskPreferencesHomeDomain,
+        "ActivityBaseDates",
+        factory=_mail_search_task_date,
+        experimental=True,
+        warning="This writes scheduler bookkeeping and may affect Mail search. A future base date is not a verified way to disable the task; iOS may ignore, recalculate, or replace it.",
+        description="Sets the stored base date for com.apple.email.searchIndexerBGTask to January 1, 4001 UTC. This is not confirmed to stop indexing. Turning this off stops writing it and does not restore the previous date.",
+    ),
+    _t(
+        TweakID.AllowScreenShot,
+        Section.SPRINGBOARD,
+        "Allow Screenshots and Screen Recording",
+        FileLocation.applicationAccess,
+        "allowScreenShot",
+        factory=lambda: _tri_state_boolean(
+            FileLocation.applicationAccess, "allowScreenShot"
+        ),
+        experimental=True,
+        description="Enabled requests permission to capture the screen; Disabled requests blocking screenshots and screen recording. Existing managed restrictions can still take precedence. Restore behavior is unverified.",
+    ),
+    _t(
+        TweakID.CanExceedEUVolumeLimit,
+        Section.SPRINGBOARD,
+        "Allow Exceeding the EU Volume Limit",
+        FileLocation.celestialPreferencesHomeDomain,
+        "canExceedEUVolumeLimit",
+        factory=lambda: _tri_state_boolean(
+            FileLocation.celestialPreferencesHomeDomain, "canExceedEUVolumeLimit"
+        ),
+        experimental=True,
+        warning="This historical preference may permit louder headphone output. Support on current iOS is unverified.",
+        description="Historical headphone-volume permission. It does not guarantee that current audio services accept the override.",
+    ),
+    _t(
+        TweakID.HeadphoneVolumeLimit,
+        Section.SPRINGBOARD,
+        "Headphone Volume Limit Value",
+        FileLocation.celestialPreferencesHomeDomain,
+        "volumeLimits",
+        kind=Kind.NUMBER,
+        value=1.0,
+        min_value=0.0,
+        max_value=1.0,
+        step=0.01,
+        factory=_candidate_headphone_limit,
+        experimental=True,
+        description="Stores the historical Headphone value inside volumeLimits (0–1). Current behavior and its relationship to audible volume are unverified.",
+    ),
+    _t(
+        TweakID.ReindexAttemptsWithoutProgress,
+        Section.SPRINGBOARD,
+        "Calendar Reindex Retry Counter",
+        FileLocation.mobilecalPreferencesHomeDomain,
+        "ReindexAttemptsWithoutProgress",
+        kind=Kind.NUMBER,
+        value=0,
+        min_value=0,
+        max_value=999,
+        experimental=True,
+        description="Sets Calendar’s stored count of reindex attempts without progress. This is a bookkeeping counter, not a switch to disable indexing; current behavior is unverified.",
+    ),
+    _t(
+        TweakID.AVTUIGlobalPreferencesFlushStickersCache,
+        Section.SPRINGBOARD,
+        "Request Avatar Sticker Cache Flush",
+        FileLocation.avatarPreferencesHomeDomain,
+        "AVTUIGlobalPreferencesFlushStickersCache",
+        factory=lambda: _tri_state_boolean(
+            FileLocation.avatarPreferencesHomeDomain,
+            "AVTUIGlobalPreferencesFlushStickersCache",
+        ),
+        experimental=True,
+        description="Requests avatar sticker-cache invalidation. The reader and current effect are unverified; rebuilding the cache can add work rather than save battery.",
+    ),
+    _t(
+        TweakID.AVTAvatarUIFlushThumbnailCache,
+        Section.SPRINGBOARD,
+        "Request Avatar Thumbnail Cache Flush",
+        FileLocation.avatarPreferencesHomeDomain,
+        "AVTAvatarUIFlushThumbnailCache",
+        factory=lambda: _tri_state_boolean(
+            FileLocation.avatarPreferencesHomeDomain, "AVTAvatarUIFlushThumbnailCache"
+        ),
+        experimental=True,
+        description="Requests avatar thumbnail-cache invalidation. Current behavior is unverified, and thumbnails may need to be generated again.",
+    ),
+    _t(
+        TweakID.BlockAllAppSiriSuggestions,
+        Section.SPRINGBOARD,
+        "Block Siri Suggestions for All Installed Apps",
+        FileLocation.suggestionsPreferencesHomeDomain,
+        "AppCanShowSiriSuggestionsBlacklist",
+        factory=_all_app_suggestions_blacklist,
+        experimental=True,
+        warning="Apply will replace this preference’s app list with apps reported by the selected device. iOS support is unverified. Turning this control off stops future writes; it does not restore an older list.",
+        description="During Apply, fetches all app bundle IDs reported by the selected device and writes them to the suggestions blacklist. Newly installed apps require another Apply. This does not disable Siri itself.",
+    ),
+    _t(
+        TweakID.ShowSystemServicesLocationIcon,
+        Section.SPRINGBOARD,
+        "Show System Services Location Icon",
+        FileLocation.locationStatusBarPreferencesHomeDomain,
+        "ShowSystemServices",
+        factory=lambda: _tri_state_boolean(
+            FileLocation.locationStatusBarPreferencesHomeDomain, "ShowSystemServices"
+        ),
+        experimental=True,
+        description="Requests the location status-bar indicator for system services. Current preference ownership and effect are unverified; this does not stop location services.",
+    ),
+    _t(
+        TweakID.SpotlightLaunchWatchdogTimeout,
+        Section.SPRINGBOARD,
+        "Spotlight Launch Watchdog Value",
+        FileLocation.springboardPreferencesHomeDomain,
+        "FBLaunchWatchdogExceptions",
+        kind=Kind.NUMBER,
+        value=60,
+        min_value=1,
+        max_value=600,
+        factory=_candidate_watchdog_timeout,
+        experimental=True,
+        warning="Reducing this watchdog allowance may cause Spotlight to be terminated during slow launches. This is not a confirmed performance improvement.",
+        description="Writes com.apple.Spotlight inside FBLaunchWatchdogExceptions. Default proposed override: 60. Units and current reader behavior remain unverified.",
+    ),
+    _t(
+        TweakID.AppAndAccessoryAnalyticsAllowedRemoval,
+        Section.SPRINGBOARD,
+        "App and Accessory Analytics Removal Flag",
+        FileLocation.preferencesHomeDomain,
+        "isAppAndAccessoryAnalyticsAllowedRemoval",
+        factory=lambda: _tri_state_boolean(
+            FileLocation.preferencesHomeDomain,
+            "isAppAndAccessoryAnalyticsAllowedRemoval",
+        ),
+        experimental=True,
+        description="Stores an internal analytics-removal flag. Its name does not establish that analytics collection is disabled; current effect is unverified.",
+    ),
+    _t(
+        TweakID.LogAllIOErrors,
+        Section.SPRINGBOARD,
+        "Log All Messaging I/O Errors",
+        FileLocation.imdPersistencePreferencesHomeDomain,
+        "LogAllIOErrors",
+        factory=lambda: _tri_state_boolean(
+            FileLocation.imdPersistencePreferencesHomeDomain, "LogAllIOErrors"
+        ),
+        experimental=True,
+        description="Requests detailed I/O error logging by the messaging persistence agent. Extra logging may increase disk work. Current effect is unverified.",
+    ),
+    _t(
+        TweakID.DeferDiagnosticExtensionTracker,
+        Section.SPRINGBOARD,
+        "Diagnostic Tracker Dates: Year 4001",
+        FileLocation.diagnosticExtensionTracker,
+        "com.apple.DiagnosticExtensions.extensionTracker",
+        factory=_candidate_tracker_dates,
+        experimental=True,
+        warning="This changes stored scheduler bookkeeping dates. The system may overwrite or ignore them; it is not a verified way to disable diagnostics.",
+        description="Sets EarliestExpirationDate and XPCActivityScheduledDate under the tracker’s XPCActivity dictionary to January 1, 4001 (00:00 and 02:00 UTC). Restore acceptance and scheduling effects are unverified.",
+    ),
+    _t(
+        TweakID.SPUISearchFirstTimeShowCount,
+        Section.SPRINGBOARD,
+        "Spotlight First-Time Display Counter",
+        FileLocation.spotlightUIPreferencesHomeDomain,
+        "SPUISearchFirstTimeShowCount",
+        kind=Kind.NUMBER,
+        value=0,
+        min_value=0,
+        max_value=999,
+        experimental=True,
+        description="Sets Spotlight’s stored first-time display count. Resetting it may show introductory UI again; current behavior is unverified.",
+    ),
+    _t(
+        TweakID.PersonalizedAdsDefaulted,
+        Section.SPRINGBOARD,
+        "Personalized Ads Default Marker",
+        FileLocation.adPlatformsPreferencesHomeDomain,
+        "personalizedAdsDefaulted",
+        factory=lambda: _tri_state_boolean(
+            FileLocation.adPlatformsPreferencesHomeDomain, "personalizedAdsDefaulted"
+        ),
+        experimental=True,
+        description="Changes the stored marker for a defaulted personalized-ads choice. This is not a confirmed advertising opt-out and does not promise to hide consent prompts.",
+    ),
+    _t(
+        TweakID.UseAppstoredUpdates2,
+        Section.SPRINGBOARD,
+        "Alternate App Store Update Path",
+        FileLocation.itunesstoredPreferencesHomeDomain,
+        "UseAppstoredUpdates2",
+        factory=lambda: _tri_state_boolean(
+            FileLocation.itunesstoredPreferencesHomeDomain, "UseAppstoredUpdates2"
+        ),
+        experimental=True,
+        description="Selects the candidate AppstoredUpdates2 update path. Current support is unverified; this does not disable app updates or guarantee faster downloads.",
+    ),
+    _t(
+        TweakID.UIViewGlassLegibilitySetting,
+        Section.LIQUID_GLASS,
+        "Glass Legibility Appearance",
+        FileLocation.uikitPreferencesHomeDomain,
+        "UIViewGlassLegibilitySetting",
+        factory=_glass_legibility,
+        kind=Kind.NUMBER,
+        value=0,
+        min_value=0,
+        max_value=1,
+        step=1,
+        min_version="26.4",
+        max_version="26.99",
+        experimental=True,
+        description="Selects the glass appearance branch: 0 is the default and 1 uses the alternate, more opaque appearance. Apply 0 to return to the default.",
+        warning="Visibly verified in an iOS 26.4 simulator, not through a phone restore. This changes glass appearance; it does not remove glass. Unavailable on iOS 27 because the inspected standard getter returns 0. Disabling the control does not undo an earlier apply.",
+    ),
+    _t(
+        TweakID.PrototypeSettingsEnabled,
+        Section.INTERNAL,
+        "Prototype Settings",
+        FileLocation.prototypeToolsPreferencesHomeDomain,
+        "PrototypeSettingsEnabled",
+        factory=lambda: _tri_state_boolean(
+            FileLocation.prototypeToolsPreferencesHomeDomain, "PrototypeSettingsEnabled"
+        ),
+        min_version="26.0",
+        experimental=True,
+        description="Requests PrototypeTools settings. Retail iOS may ignore this.",
+        warning="Reader traced on iOS 26.4.1; key present in inspected 26.0 and 27.0.1 binaries. Device delivery, retail restrictions and effects are unverified.",
+    ),
+    _t(
+        TweakID.ActivePrototypingEnabled,
+        Section.INTERNAL,
+        "Active Prototyping",
+        FileLocation.prototypeToolsPreferencesHomeDomain,
+        "ActivePrototypingEnabled",
+        factory=lambda: _tri_state_boolean(
+            FileLocation.prototypeToolsPreferencesHomeDomain, "ActivePrototypingEnabled"
+        ),
+        min_version="26.0",
+        experimental=True,
+        description="Requests active prototyping. Retail iOS may ignore this.",
+        warning="Reader traced on iOS 26.4.1; key present in inspected 26.0 and 27.0.1 binaries. Device delivery, retail restrictions and effects are unverified.",
+    ),
+    _t(
+        TweakID.ClearPrototypeCachesForMigration,
+        Section.INTERNAL,
+        "Clear Prototype Caches During Migration",
+        FileLocation.prototypeToolsPreferencesHomeDomain,
+        "ClearPrototypeCachesForMigration",
+        factory=lambda: _tri_state_boolean(
+            FileLocation.prototypeToolsPreferencesHomeDomain,
+            "ClearPrototypeCachesForMigration",
+        ),
+        min_version="26.0",
+        experimental=True,
+        description="Requests prototype-cache clearing during migration.",
+        warning="Reader traced on iOS 26.4.1; key present in inspected 26.0 and 27.0.1 binaries. Device delivery, retail restrictions and effects are unverified.",
+    ),
+    _t(
+        TweakID.DisableLiveActivities,
+        Section.SPRINGBOARD,
+        "Stop Widget Live Activity Handling",
+        FileLocation.chronodPreferencesHomeDomain,
+        "DisableLiveActivities",
+        factory=lambda: _tri_state_boolean(
+            FileLocation.chronodPreferencesHomeDomain, "DisableLiveActivities"
+        ),
+        min_version="26.0",
+        experimental=True,
+        description="Requests suppression of ChronoServices Live Activity handling. This is not a global Dynamic Island switch.",
+        warning="Reader traced on iOS 26.4.1; key present in inspected 26.0 and 27.0.1 binaries. Device delivery, retail restrictions and effects are unverified.",
+    ),
+    _t(
+        TweakID.disableAnimations,
+        Section.SPRINGBOARD,
+        "Stop Widget Animations",
+        FileLocation.chronodPreferencesHomeDomain,
+        "disableAnimations",
+        factory=lambda: _tri_state_boolean(
+            FileLocation.chronodPreferencesHomeDomain, "disableAnimations"
+        ),
+        min_version="26.0",
+        experimental=True,
+        description="Requests suppression of ChronoServices animations.",
+        warning="Reader traced on iOS 26.4.1; key present in inspected 26.0 and 27.0.1 binaries. Device delivery, retail restrictions and effects are unverified.",
+    ),
+    _t(
+        TweakID.DisableSnapshots,
+        Section.SPRINGBOARD,
+        "Stop Widget Snapshots",
+        FileLocation.chronodPreferencesHomeDomain,
+        "DisableSnapshots",
+        factory=lambda: _tri_state_boolean(
+            FileLocation.chronodPreferencesHomeDomain, "DisableSnapshots"
+        ),
+        min_version="26.0",
+        experimental=True,
+        description="Requests suppression of widget snapshots. Widgets may stop updating or appear blank.",
+        warning="Reader traced on iOS 26.4.1; key present in inspected 26.0 and 27.0.1 binaries. Device delivery, retail restrictions and effects are unverified.",
+    ),
+    _t(
+        TweakID.DisableTimelines,
+        Section.SPRINGBOARD,
+        "Stop Widget Timelines",
+        FileLocation.chronodPreferencesHomeDomain,
+        "DisableTimelines",
+        factory=lambda: _tri_state_boolean(
+            FileLocation.chronodPreferencesHomeDomain, "DisableTimelines"
+        ),
+        min_version="26.0",
+        experimental=True,
+        description="Requests suppression of widget timelines. Widgets may stop updating.",
+        warning="Reader traced on iOS 26.4.1; key present in inspected 26.0 and 27.0.1 binaries. Device delivery, retail restrictions and effects are unverified.",
+    ),
+    _t(
+        TweakID.DisablePlaceholders,
+        Section.SPRINGBOARD,
+        "Stop Widget Placeholders",
+        FileLocation.chronodPreferencesHomeDomain,
+        "DisablePlaceholders",
+        factory=lambda: _tri_state_boolean(
+            FileLocation.chronodPreferencesHomeDomain, "DisablePlaceholders"
+        ),
+        min_version="26.0",
+        experimental=True,
+        description="Requests suppression of placeholder rendering. Widgets may appear blank while loading.",
+        warning="Reader traced on iOS 26.4.1; key present in inspected 26.0 and 27.0.1 binaries. Device delivery, retail restrictions and effects are unverified.",
+    ),
+    _t(
+        TweakID.LayerSnapshotter_USE_CAML,
+        Section.SPRINGBOARD,
+        "Alternate Widget Snapshot Format",
+        FileLocation.chronodPreferencesHomeDomain,
+        "LayerSnapshotter_USE_CAML",
+        factory=lambda: _tri_state_boolean(
+            FileLocation.chronodPreferencesHomeDomain, "LayerSnapshotter_USE_CAML"
+        ),
+        min_version="26.0",
+        experimental=True,
+        description="Selects an alternate widget snapshotting path. Its visible effect is unverified.",
+        warning="Reader traced on iOS 26.4.1; key present in inspected 26.0 and 27.0.1 binaries. Device delivery, retail restrictions and effects are unverified.",
+    ),
+    _t(
+        TweakID.DelayRendererStartup,
+        Section.SPRINGBOARD,
+        "Delay Widget Renderer Startup",
+        FileLocation.chronodPreferencesHomeDomain,
+        "DelayRendererStartup",
+        factory=lambda: _tri_state_boolean(
+            FileLocation.chronodPreferencesHomeDomain, "DelayRendererStartup"
+        ),
+        min_version="26.0",
+        experimental=True,
+        description="Requests delayed widget renderer initialization.",
+        warning="Reader traced on iOS 26.4.1; key present in inspected 26.0 and 27.0.1 binaries. Device delivery, retail restrictions and effects are unverified.",
+    ),
+    _t(
+        TweakID.showInternalWidgets,
+        Section.SPRINGBOARD,
+        "Show Internal Widgets",
+        FileLocation.chronodPreferencesHomeDomain,
+        "showInternalWidgets",
+        factory=lambda: _tri_state_boolean(
+            FileLocation.chronodPreferencesHomeDomain, "showInternalWidgets"
+        ),
+        min_version="26.0",
+        experimental=True,
+        description="Requests internal widget visibility. Retail iOS may ignore this.",
+        warning="Reader traced on iOS 26.4.1; key present in inspected 26.0 and 27.0.1 binaries. Device delivery, retail restrictions and effects are unverified.",
+    ),
+    _t(
+        TweakID.SwiftUIGlassGroupEnabled,
+        Section.LIQUID_GLASS,
+        "SwiftUI Glass Groups",
+        FileLocation.uikitPreferencesHomeDomain,
+        "SwiftUIGlassGroupEnabled",
+        factory=lambda: _tri_state_boolean(
+            FileLocation.uikitPreferencesHomeDomain, "SwiftUIGlassGroupEnabled"
+        ),
+        min_version="27.0",
+        experimental=True,
+        description="Controls UIKit integration for SwiftUI glass groups. Does not disable all Liquid Glass.",
+        warning="Reader traced on iOS 27.0.1. Device delivery and visible effect are unverified.",
+    ),
+    _t(
+        TweakID.SBComingFromUserPowerDown,
+        Section.SPRINGBOARD,
+        "Clear Startup After Power-Off Marker",
+        FileLocation.springboard,
+        "SBComingFromUserPowerDown",
+        value=False,
+        min_version="18.0",
+        factory=lambda: _experimental_domain_boolean(
+            FileLocation.springboard, "SBComingFromUserPowerDown", False, True
+        ),
+        description="Writes SBComingFromUserPowerDown as false when enabled, clearing the historical startup-after-power-off marker. Turning this toggle off writes true. It does not power off or restart the device, or skip setup. Its effect on iOS 18, 26 and 27 is unverified.",
+        experimental=True,
+    ),
+    _t(
+        TweakID.UseAlternateGlassColorMatrix,
+        Section.LIQUID_GLASS,
+        "Alternate Widget Glass Colors",
+        FileLocation.chronodPreferencesHomeDomain,
+        "UseAlternateGlassColorMatrix",
+        min_version="26.0",
+        experimental=True,
+        description="Selects alternate widget glass color processing. Its visible effect is unverified.",
+        warning="Preference traced on iOS 26.4.1. Device delivery, internal-UI restrictions and behavior on other versions are unverified.",
+    ),
+    _t(
+        TweakID.EmulateFallbackTreatment,
+        Section.LIQUID_GLASS,
+        "Widget Fallback Appearance",
+        FileLocation.chronodPreferencesHomeDomain,
+        "EmulateFallbackTreatment",
+        min_version="26.0",
+        experimental=True,
+        description="Requests fallback widget styling. Does not guarantee removal of widget glass.",
+        warning="Preference traced on iOS 26.4.1. Device delivery, internal-UI restrictions and behavior on other versions are unverified.",
+    ),
+    _t(
+        TweakID.ForceCARendering,
+        Section.LIQUID_GLASS,
+        "Alternate Widget Rendering",
+        FileLocation.chronodPreferencesHomeDomain,
+        "ForceCARendering",
+        min_version="26.0",
+        experimental=True,
+        description="Requests an alternate widget rendering path. Visual and performance effects are unverified.",
+        warning="Preference traced on iOS 26.4.1. Device delivery, internal-UI restrictions and behavior on other versions are unverified.",
+    ),
+    _t(
+        TweakID.SolariumUseHDRGainMultiply,
+        Section.LIQUID_GLASS,
+        "Glass HDR Gain Multiplication",
+        FileLocation.swiftuiPreferencesHomeDomain,
+        "SolariumUseHDRGainMultiply",
+        min_version="26.0",
+        experimental=True,
+        description="Controls an HDR brightness calculation. Its visible effect is unverified."
+        + " Reader traced on iOS 26.0; device delivery and behavior on iOS 27 are unverified.",
+    ),
+    _t(
+        TweakID.SolariumEnableKeyboardExteriorEffects,
+        Section.LIQUID_GLASS,
+        "Outer Keyboard Glass Effects",
+        FileLocation.swiftuiPreferencesHomeDomain,
+        "SolariumEnableKeyboardExteriorEffects",
+        min_version="26.0",
+        experimental=True,
+        description="Controls outer keyboard effects. Does not guarantee removal of all keyboard glass."
+        + " Reader traced on iOS 26.0; device delivery and behavior on iOS 27 are unverified.",
+    ),
+    _t(
+        TweakID.SolariumEnableDockExteriorEffects,
+        Section.LIQUID_GLASS,
+        "Outer Dock Glass Effects",
+        FileLocation.swiftuiPreferencesHomeDomain,
+        "SolariumEnableDockExteriorEffects",
+        min_version="26.0",
+        experimental=True,
+        description="Controls outer dock effects. Does not guarantee removal of all dock glass."
+        + " Reader traced on iOS 26.0; device delivery and behavior on iOS 27 are unverified.",
+    ),
+    _t(
+        TweakID.SolariumEnableReducedShadowVibrancy,
+        Section.LIQUID_GLASS,
+        "Reduced Glass Shadow Vibrancy",
+        FileLocation.swiftuiPreferencesHomeDomain,
+        "SolariumEnableReducedShadowVibrancy",
+        min_version="26.0",
+        experimental=True,
+        description="Controls reduced shadow vibrancy. Its visible effect is unverified."
+        + " Reader traced on iOS 26.0; device delivery and behavior on iOS 27 are unverified.",
+    ),
+    _t(
+        TweakID.SolariumForceDarkShadow,
+        Section.LIQUID_GLASS,
+        "Dark Glass Shadows",
+        FileLocation.swiftuiPreferencesHomeDomain,
+        "SolariumForceDarkShadow",
+        min_version="26.0",
+        experimental=True,
+        description="Requests darker glass shadows. Its visible effect is unverified."
+        + " Reader traced on iOS 26.0; device delivery and behavior on iOS 27 are unverified.",
+    ),
+    _t(
+        TweakID.SolariumDisableFocusForegroundEffects,
+        Section.LIQUID_GLASS,
+        "Suppress Foreground Focus Effects",
+        FileLocation.swiftuiPreferencesHomeDomain,
+        "SolariumDisableFocusForegroundEffects",
+        min_version="26.0",
+        experimental=True,
+        description="Requests suppression of foreground focus effects. The affected surfaces are unverified."
+        + " Reader traced on iOS 26.0; device delivery and behavior on iOS 27 are unverified.",
+    ),
+    _t(
+        TweakID.SwiftUIGlassAppearanceAdjustments,
+        Section.LIQUID_GLASS,
+        "Custom Glass Appearance",
+        FileLocation.swiftuiPreferencesHomeDomain,
+        "com.apple.SwiftUI.GlassAppearance.Enabled",
+        min_version="26.0",
+        experimental=True,
+        description="Enables the glass appearance adjustments below. Disabling this restores normal adjustments; it does not disable Liquid Glass."
+        + " Reader traced on iOS 26.0; device delivery and behavior on iOS 27 are unverified.",
+    ),
+    _t(
+        TweakID.SwiftUIGlassTransitionAdjustments,
+        Section.LIQUID_GLASS,
+        "Custom Glass Transitions",
+        FileLocation.swiftuiPreferencesHomeDomain,
+        "com.apple.SwiftUI.GlassTransition.Enabled",
+        min_version="26.0",
+        experimental=True,
+        description="Enables the glass transition adjustments below. Disabling this restores normal adjustments; it does not disable Liquid Glass."
+        + " Reader traced on iOS 26.0; device delivery and behavior on iOS 27 are unverified.",
+    ),
+    _t(
+        TweakID.SwiftUIGlassBlurRadius,
+        Section.LIQUID_GLASS,
+        "Glass Blur Radius",
+        FileLocation.swiftuiPreferencesHomeDomain,
+        "com.apple.SwiftUI.GlassAppearance.BlurRadius",
+        kind=Kind.NUMBER,
+        value=10.0,
+        min_value=0,
+        max_value=999,
+        step=0.01,
+        min_version="26.0",
+        experimental=True,
+        description="Requires Custom Glass Appearance enabled. Zero uses the default blur radius, rather than removing blur."
+        + " Reader traced on iOS 26.0; device delivery, accepted range and iOS 27 behavior are unverified.",
+    ),
+    _t(
+        TweakID.SwiftUIGlassAppearanceScale,
+        Section.LIQUID_GLASS,
+        "Glass Appearance Scale",
+        FileLocation.swiftuiPreferencesHomeDomain,
+        "com.apple.SwiftUI.GlassAppearance.Scale",
+        kind=Kind.NUMBER,
+        value=0.0,
+        min_value=0,
+        max_value=999,
+        step=0.01,
+        min_version="26.0",
+        experimental=True,
+        description="Requires Custom Glass Appearance enabled. Zero keeps the built-in scale."
+        + " Reader traced on iOS 26.0; device delivery, accepted range and iOS 27 behavior are unverified.",
+    ),
+    _t(
+        TweakID.SwiftUIGlassSpringDuration,
+        Section.LIQUID_GLASS,
+        "Glass Transition Spring Duration",
+        FileLocation.swiftuiPreferencesHomeDomain,
+        "com.apple.SwiftUI.GlassTransition.SpringDuration",
+        kind=Kind.NUMBER,
+        value=0.0,
+        min_value=0,
+        max_value=999,
+        step=0.01,
+        min_version="26.0",
+        experimental=True,
+        description="Requires Custom Glass Transitions enabled and a nonzero bounce. Zero keeps the built-in spring."
+        + " Reader traced on iOS 26.0; device delivery, accepted range and iOS 27 behavior are unverified.",
+    ),
+    _t(
+        TweakID.SwiftUIGlassSpringBounce,
+        Section.LIQUID_GLASS,
+        "Glass Transition Spring Bounce",
+        FileLocation.swiftuiPreferencesHomeDomain,
+        "com.apple.SwiftUI.GlassTransition.SpringBounce",
+        kind=Kind.NUMBER,
+        value=0.0,
+        min_value=0,
+        max_value=999,
+        step=0.01,
+        min_version="26.0",
+        experimental=True,
+        description="Requires Custom Glass Transitions enabled and a nonzero duration. Zero keeps the built-in spring."
+        + " Reader traced on iOS 26.0; device delivery, accepted range and iOS 27 behavior are unverified.",
+    ),
+    _t(
+        TweakID.SwiftUIGlassDelayFactor,
+        Section.LIQUID_GLASS,
+        "Glass Transition Delay Factor",
+        FileLocation.swiftuiPreferencesHomeDomain,
+        "com.apple.SwiftUI.GlassTransition.DelayFactor",
+        kind=Kind.NUMBER,
+        value=0.0,
+        min_value=0,
+        max_value=999,
+        step=0.01,
+        min_version="26.0",
+        experimental=True,
+        description="Requires Custom Glass Transitions enabled. Zero keeps the built-in delay factor."
+        + " Reader traced on iOS 26.0; device delivery, accepted range and iOS 27 behavior are unverified.",
+    ),
+    _t(
+        TweakID.SwiftUIGlassMinDelay,
+        Section.LIQUID_GLASS,
+        "Glass Transition Minimum Delay",
+        FileLocation.swiftuiPreferencesHomeDomain,
+        "com.apple.SwiftUI.GlassTransition.MinDelay",
+        kind=Kind.NUMBER,
+        value=0.0,
+        min_value=0,
+        max_value=999,
+        step=0.01,
+        min_version="26.0",
+        experimental=True,
+        description="Requires Custom Glass Transitions enabled. Zero keeps the built-in minimum delay."
+        + " Reader traced on iOS 26.0; device delivery, accepted range and iOS 27 behavior are unverified.",
+    ),
+    _t(
+        TweakID.SwiftUIGlassMaxDelay,
+        Section.LIQUID_GLASS,
+        "Glass Transition Maximum Delay",
+        FileLocation.swiftuiPreferencesHomeDomain,
+        "com.apple.SwiftUI.GlassTransition.MaxDelay",
+        kind=Kind.NUMBER,
+        value=0.0,
+        min_value=0,
+        max_value=999,
+        step=0.01,
+        min_version="26.0",
+        experimental=True,
+        description="Requires Custom Glass Transitions enabled. Zero keeps the built-in maximum delay."
+        + " Reader traced on iOS 26.0; device delivery, accepted range and iOS 27 behavior are unverified.",
+    ),
+    _t(
+        TweakID.SBDisableAutoDim,
+        Section.SPRINGBOARD,
+        "Disable Dimming Before Auto-Lock",
+        FileLocation.springboard,
+        "SBDisableAutoDim",
+        min_version="26.0",
+        factory=lambda: _experimental_domain_boolean(
+            FileLocation.springboard, "SBDisableAutoDim"
+        ),
+        description="Requests that the screen stay at its current brightness until Auto-Lock, instead of dimming first. This does not disable Auto-Lock or change its timeout.",
+        experimental=True,
+        warning="The preference exists in the inspected iOS 26 and 27 code, but restore delivery and visible behavior have not been verified.",
+    ),
+    _t(
+        TweakID.SBDontLockEver,
+        Section.SPRINGBOARD,
+        "Prevent Device Locking",
+        FileLocation.springboard,
+        "SBDontLockEver",
+        min_version="27.0",
+        factory=lambda: _experimental_domain_boolean(
+            FileLocation.springboard, "SBDontLockEver"
+        ),
+        description="Requests that the device stay unlocked. If honored, automatic locking and the lock button will no longer lock it. Power-off should remain available through the normal button combination for your model. This does not unlock an already locked device.",
+        experimental=True,
+        warning="May prevent locking with the side button. Restore delivery and behavior are not verified on iOS 27.",
+    ),
+    _t(
+        TweakID.HWKeyboardCapsLockRomanSwitch,
+        Section.SPRINGBOARD,
+        "Switch Languages with Caps Lock",
+        FileLocation.keyboardPreferencesHomeDomain,
+        "HWKeyboardCapsLockRomanSwitch",
+        min_version="18.0",
+        factory=lambda: _experimental_domain_boolean(
+            FileLocation.keyboardPreferencesHomeDomain, "HWKeyboardCapsLockRomanSwitch"
+        ),
+        description="Use Caps Lock on a physical keyboard to switch between Latin and non-Latin input.",
+        warning="Requires a physical keyboard and suitable input languages. Delivery and behavior through GoldenNugget are unverified.",
+    ),
+    _t(
+        TweakID.GesturesEnabled,
+        Section.SPRINGBOARD,
+        "Enable Key Flicks",
+        FileLocation.keyboardPreferencesHomeDomain,
+        "GesturesEnabled",
+        min_version="18.0",
+        factory=lambda: _experimental_domain_boolean(
+            FileLocation.keyboardPreferencesHomeDomain, "GesturesEnabled"
+        ),
+        description="Requests flicking down on iPad keyboard keys to type alternate characters.",
+        warning="Intended for supported iPad keyboards. Delivery through GoldenNugget and support on other devices are unverified.",
+    ),
+    _t(
+        TweakID.RivenKeyboard,
+        Section.SPRINGBOARD,
+        "Split Keyboard",
+        FileLocation.keyboardPreferencesHomeDomain,
+        "RivenKeyboard",
+        min_version="18.0",
+        factory=lambda: _experimental_domain_boolean(
+            FileLocation.keyboardPreferencesHomeDomain, "RivenKeyboard"
+        ),
+        description="Requests the split keyboard option on supported iPads.",
+        warning="Does not establish split keyboard support on unsupported devices. Delivery and behavior through GoldenNugget are unverified.",
+    ),
+    _t(
+        TweakID.SplitHWRKeyboardEnabled,
+        Section.SPRINGBOARD,
+        "Split Handwriting Keyboard",
+        FileLocation.keyboardPreferencesHomeDomain,
+        "SplitHWRKeyboardEnabled",
+        min_version="27.0",
+        experimental=True,
+        factory=lambda: _experimental_domain_boolean(
+            FileLocation.keyboardPreferencesHomeDomain, "SplitHWRKeyboardEnabled"
+        ),
+        description="Requests split handwriting-keyboard behavior.",
+        warning="A matching reader exists in iOS 27.0.1, but its preference domain, Boolean type, delivery and effect remain unverified. "
+        "Uses the candidate ordinary keyboard preferences path. This does not establish support for the regular split keyboard.",
+    ),
+    _t(
+        TweakID.KeyboardContinuousPathEnabled,
+        Section.SPRINGBOARD,
+        "Slide to Type",
+        FileLocation.keyboardContinuousPath,
+        "KeyboardContinuousPathEnabled",
+        min_version="18.0",
+        factory=lambda: _experimental_domain_boolean(
+            FileLocation.keyboardContinuousPath, "KeyboardContinuousPathEnabled"
+        ),
+        description="Requests typing words by sliding your finger between keyboard letters.",
+        warning="Requires a supported keyboard and language. Delivery and behavior through GoldenNugget are unverified.",
+    ),
+    _t(
+        TweakID.LogFileStorageCount,
+        Section.SPRINGBOARD,
+        "Location Log Files to Keep",
+        FileLocation.locationPreferencesHomeDomain,
+        "LogFileStorageCount",
+        value=6,
+        kind=Kind.NUMBER,
+        min_value=-1,
+        max_value=8,
+        step=1,
+        min_version="26.0",
+        description="Location diagnostic logs to retain: -1 keeps all, 0 keeps none, and 1–8 keeps that many files.",
+        warning="Delivery and behavior through GoldenNugget are unverified. This setting controls log retention, not general device cache.",
+    ),
+    _t(
+        TweakID.HarvestTraceOnDiskOnly,
+        Section.SPRINGBOARD,
+        "Trace Location Harvest to Disk",
+        FileLocation.locationPreferencesHomeDomain,
+        "HarvestTraceOnDiskOnly",
+        value=1,
+        min_version="26.0",
+        factory=lambda: _experimental_domain_boolean(
+            FileLocation.locationPreferencesHomeDomain, "HarvestTraceOnDiskOnly", 1, 0
+        ),
+        description="Requests writing location-harvest diagnostic traces to disk.",
+        warning="The Settings label identifies a diagnostic option; its exact behavior and delivery through GoldenNugget are unverified.",
+    ),
+    _t(
+        TweakID.SBEnableAlwaysOn,
+        Section.SPRINGBOARD,
+        "Enable Always-On Display",
+        FileLocation.springboardPreferencesHomeDomain,
+        "SBEnableAlwaysOn",
+        min_version="18.0",
+        factory=lambda: _experimental_domain_boolean(
+            FileLocation.springboardPreferencesHomeDomain, "SBEnableAlwaysOn"
+        ),
+        description="Requests keeping a dimmed Lock Screen visible while the device is locked.",
+        warning="Delivery and behavior through GoldenNugget are unverified. This preference does not establish Always-On Display support on incompatible hardware.",
+    ),
+    _t(
+        TweakID.SBBottomLeftCornerGestureTouchTypes,
+        Section.SPRINGBOARD,
+        "Bottom-Left Corner Gesture",
+        FileLocation.springboard,
+        "SBBottomLeftCornerGestureTouchTypes",
+        value=0,
+        kind=Kind.NUMBER,
+        min_value=0,
+        max_value=3,
+        ipad_only=True,
+        description="Configure bottom-left corner swipe: 0=Off, 1=Screenshot, 2=Quick Note, 3=Both.",
+    ),
+    _t(
+        TweakID.SBBottomRightCornerGestureTouchTypes,
+        Section.SPRINGBOARD,
+        "Bottom-Right Corner Gesture",
+        FileLocation.springboard,
+        "SBBottomRightCornerGestureTouchTypes",
+        value=0,
+        kind=Kind.NUMBER,
+        min_value=0,
+        max_value=3,
+        ipad_only=True,
+        description="Configure bottom-right corner swipe: 0=Off, 1=Screenshot, 2=Quick Note, 3=Both.",
+    ),
+    _t(
+        TweakID.SBGestureRequiresEducationCorner,
+        Section.SPRINGBOARD,
+        "Bypass Corner Gesture Tutorial",
+        FileLocation.springboard,
+        "SBGestureRequiresEducation-Corner",
+        value=0,
+        kind=Kind.NUMBER,
+        min_value=0,
+        max_value=1,
+        ipad_only=True,
+        description="Disables the first-time onboarding prompt for corner gestures.",
+    ),
+    _t(
+        TweakID.SmartInvertSystemUI,
+        Section.INTERNAL,
+        "Smart Invert System UI Process",
+        FileLocation.accessibility,
+        "AXSSystemUIProcessAppSmartInvertEnabledPreference",
+        value=True,
+        kind=Kind.SWITCH,
+        description="Forces Smart Invert on system UI background processes and sheets.",
+    ),
+    # Settings-backed tweaks (host-side): the Supervision page's supervised
+    # switch and organization name. They have no device plist location;
+    # their factory reads/writes the Settings store (keys "supervised" /
+    # "organization_name").
+    _t(
+        TweakID.supervised,
+        Section.SUPERVISION,
+        "Enable Supervision * (requires Skip Setup)",
+        None,
+        "supervised",
+        kind=Kind.SWITCH,
+        value=False,
+        factory=lambda: SettingsBooleanTweak("supervised"),
+        description="Enables device supervision. Requires Skip Setup.",
+    ),
+    _t(
+        TweakID.organization_name,
+        Section.SUPERVISION,
+        "Enter Organization Name",
+        None,
+        "organization_name",
+        kind=Kind.TEXT,
+        value="",
+        factory=lambda: SettingsTextTweak("organization_name"),
+        description="Sets the organization name shown for supervised devices.",
+    ),
 )
 
 
@@ -1130,13 +2596,6 @@ def managed_pref_target(path: str) -> Optional[str]:
         return None
     return f"Library/Preferences/{name}"
 
-
-from .additional_preferences import SPECS as ADDITIONAL_SPECS
-from .local_catalog import SPECS as ADDITIONAL_LOCAL_SPECS
-
-_existing_ids = frozenset(spec.id for spec in SPECS)
-SPECS += tuple(spec for spec in (*ADDITIONAL_SPECS, *ADDITIONAL_LOCAL_SPECS)
-               if spec.id not in _existing_ids)
 
 LOCAL_ONLY_IDS: frozenset = frozenset()
 

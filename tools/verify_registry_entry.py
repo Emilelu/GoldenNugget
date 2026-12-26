@@ -94,7 +94,10 @@ def verify(name: str) -> bool:
     s = hits[0]
 
     check("key 非空", bool(s.key), repr(s.key))
-    check("location 是 FileLocation", isinstance(s.location, FileLocation), str(s.location))
+    if s.location is not None:
+        check("location 是 FileLocation", isinstance(s.location, FileLocation), str(s.location))
+    else:
+        check("location 为空(Settings-backed)", True)
     check("title 非空", bool(s.title))
     check("未禁用", not s.disabled)
     if s.kind is Kind.NUMBER:

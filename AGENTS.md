@@ -76,6 +76,13 @@ The guarantee is structural, enforced by CI:
   only imports, and every release to date rendered those buttons icon-less
   (Qt warnings "Cannot open file …/liquid/assets/*.svg" in a frozen app).
   It is a real bug on EVERY platform, not just Linux.
+- **The `simpleidevice` PyPI wheel is self-contained** (pinned in
+  `requirements.txt`): Windows bundles every non-system DLL, Linux x86_64 is
+  `manylinux_2_34` (ARM `manylinux_2_39`) with auditwheel's
+  `simpleidevice.libs/`, and macOS ships `_lib` + `.dylibs` inside the wheel.
+  `compile.py` uses `--collect-all=simpleidevice` and probes
+  `simpleidevice._library.library()` before and after freezing; never replace
+  this with a source build or a submodule.
 - PySide6 6.12's own wheels define the 2.34 floor; if a bumped dependency
   raises it (e.g. PySide6 6.13+ aarch64-style), decide DELIBERATELY: bump the
   floor + `DEFAULT_FLOOR` in the gate together, never silently.

@@ -16,12 +16,11 @@ from PySide6.QtQuick import QQuickItem
 
 from src.gui.credits import TELEGRAM_LABEL, TELEGRAM_URL
 from src.gui.ios.feature_icons import FEATURE_ICONS
+from src.gui.liquid.bottom_card import BottomCard
+from src.gui.liquid.test_menu import TestMenu
 from src.gui.qml_support import QmlPage
 from src.gui.theme import ColorThemeManager
 from src.gui.theme.theme_manager import connect_visible_theme
-
-from src.gui.liquid.bottom_card import BottomCard
-from src.gui.liquid.test_menu import TestMenu
 
 #: The plug the device entry shows (same artwork the floating pill used).
 DEVICE_ICON = str(Path(__file__).resolve().parent / 'liquid' / 'assets' / 'usb.svg')
@@ -73,6 +72,9 @@ class DockController(QmlPage):
             window.ios_pages.qml_engine(), "dock.qml", parent=window)
         self.popup = _PopupProxy(self)
         self.item.setProperty("backdrop", window.ios_pages.container_item())
+        self.item.setProperty(
+            "reduceMotion",
+            bool(window.settings.value("liquid/reduce_motion", False, type=bool)))
         self.item.setProperty("deviceIcon", DEVICE_ICON)
         self.item.setProperty("deviceLabel", self._device_label)
         self.item.setProperty("deviceConnected", self._device_connected)

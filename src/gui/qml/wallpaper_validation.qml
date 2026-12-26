@@ -36,7 +36,12 @@ Rectangle {
                 clip: true
                 contentWidth: availableWidth
                 ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-                ScrollBar.vertical.policy: ScrollBar.AsNeeded
+                ScrollBar.vertical: AppScrollBar {
+                    parent: scroll
+                    x: scroll.width - width
+                    y: scroll.topPadding
+                    height: scroll.availableHeight
+                }
 
                 TextArea {
                     width: scroll.availableWidth

@@ -5,6 +5,7 @@
 // Model roles: rowKey (bundle id), rowTitle, rowSubtitle, hasIcon.
 
 import QtQuick
+import QtQuick.Controls
 
 Item {
     id: root
@@ -91,6 +92,8 @@ Item {
         reuseItems: true
         boundsBehavior: Flickable.StopAtBounds
         cacheBuffer: 400
+
+        ScrollBar.vertical: AppScrollBar {}
 
         footer: Item {
             width: list.width

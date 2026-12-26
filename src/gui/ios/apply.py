@@ -1,14 +1,13 @@
-"""Apply status page.
+"""Apply bottom-card content.
 
 The pause control during a media restore is drawn by ``apply_page.qml``; the
 progress, Find My and result cards are mounted in the same QML scroll surface
-(``apply.qml``).
+(``apply.qml``), which is embedded in the shared bottom card.
 """
 
-from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
+from PySide6.QtCore import Property, QCoreApplication, QObject, QTimer, Signal, Slot
 from PySide6.QtQuick import QQuickItem
 
-from awesomeui.liquid.controls import PAGE_BOTTOM_INSET
 from src.gui.qml_support import QmlPage
 
 
@@ -77,7 +76,12 @@ class _ApplyContent(QmlPage):
 
 
 class IOSApplyPage(QmlPage):
-    """Apply status: progress, Find My warning, result and pause control."""
+    """Apply status: progress, Find My warning, result and pause control.
+
+    The view is not a stack page: it is shown in the shared :class:`BottomCard`
+    and kept alive while the card is hidden, so an in-flight operation keeps
+    updating and the card can be reopened without losing its state.
+    """
 
     def __init__(self, window, parent=None):
         self.window = window
@@ -93,7 +97,6 @@ class IOSApplyPage(QmlPage):
             "apply.qml",
             parent=parent,
         )
-        self.item.setProperty("bottomInset", PAGE_BOTTOM_INSET)
         self.setObjectName("iosContainer")
         self._column = self.item.findChild(QQuickItem, "cardsColumn")
 
@@ -121,7 +124,32 @@ class IOSApplyPage(QmlPage):
         self._pause_timer.setInterval(150)
         self._pause_timer.timeout.connect(self._update_pause_control)
 
+        from src.gui.theme import ColorThemeManager
+        ColorThemeManager.instance().theme_changed.connect(self._retheme)
         self._retheme()
+
+    def open_card(self) -> None:
+        """Show this content in the shared bottom card (or keep it open)."""
+        dock = getattr(self.window, "bottom_navigation", None)
+        card = getattr(dock, "bottom_card", None)
+        if card is None:
+            return
+        if card.is_open() and card.content_item() is self.item:
+            return
+        card.show_content(
+            QCoreApplication.translate("Nugget", "Apply"),
+            self.item,
+            destroy_on_close=False,
+        )
+
+    def close_card(self) -> None:
+        """Slide the bottom card away when it is showing this content."""
+        dock = getattr(self.window, "bottom_navigation", None)
+        card = getattr(dock, "bottom_card", None)
+        if card is None:
+            return
+        if card.is_open() and card.content_item() is self.item:
+            card.hide_card()
 
     def _mount(self, page) -> None:
         if self._column is not None:

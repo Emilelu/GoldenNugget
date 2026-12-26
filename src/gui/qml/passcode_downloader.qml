@@ -44,9 +44,7 @@ Item {
                 flickable: grid
             }
 
-            ScrollBar.vertical: ScrollBar {
-                policy: ScrollBar.AsNeeded
-            }
+            ScrollBar.vertical: AppScrollBar {}
 
             delegate: Rectangle {
                 width: 180

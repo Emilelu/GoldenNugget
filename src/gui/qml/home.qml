@@ -46,7 +46,14 @@ Rectangle {
         contentHeight: column.height
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: ScrollBar {}
+        ScrollBar.vertical: AppScrollBar {
+            anchors.right: parent.right
+            anchors.rightMargin: 4
+        }
+
+        SmoothWheel {
+            flickable: scroll
+        }
 
         Column {
             id: column

@@ -10,16 +10,24 @@ Rectangle {
         id: flick
         anchors.fill: parent
         contentWidth: width
-        contentHeight: content.implicitHeight + 32
+        contentHeight: content.implicitHeight + 32 + bottomInset
         clip: true
+        boundsBehavior: Flickable.StopAtBounds
+
+        ScrollBar.vertical: AppScrollBar {
+            anchors.right: parent.right
+            anchors.rightMargin: 4
+        }
+
+        SmoothWheel {
+            flickable: flick
+        }
 
         ColumnLayout {
             id: content
-            width: flick.width
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.margins: 16
+            x: 16
+            y: 16
+            width: flick.width - 32
             spacing: 12
 
             Text {

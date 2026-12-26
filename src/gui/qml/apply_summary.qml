@@ -1,5 +1,6 @@
-// Pre-apply summary: what the action will do, with confirm/cancel.
-// summaryController comes from src/gui/ios/components.py.
+// Pre-apply summary content for the bottom card.
+// Context: summaryController, [riskController], themePalette.
+// Emits: done(int) — 1 = confirm, 0 = cancel, 2 = extra (e.g. update cache).
 
 import QtQuick
 import QtQuick.Controls
@@ -9,15 +10,88 @@ Rectangle {
     id: root
     color: themePalette.bg
 
+    property bool inCard: false
+    signal done(int result)
+
     ColumnLayout {
         anchors.fill: parent
-        anchors.leftMargin: 24
-        anchors.rightMargin: 24
-        anchors.topMargin: 20
-        anchors.bottomMargin: 20
+        anchors.leftMargin: inCard ? 0 : 24
+        anchors.rightMargin: inCard ? 0 : 24
+        anchors.topMargin: inCard ? 0 : 20
+        anchors.bottomMargin: inCard ? 0 : 20
         spacing: 12
 
+        // Risk panel: only instantiated when there is a risk to show, so
+        // riskController is guaranteed to be set when this is alive.
+        Loader {
+            active: summaryController.hasRisk
+            Layout.fillWidth: true
+            sourceComponent: riskPanel
+        }
+
+        Component {
+            id: riskPanel
+            Rectangle {
+                Layout.fillWidth: true
+                color: themePalette.card
+                radius: 10
+                border.width: 1
+                border.color: themePalette.border
+
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    width: 4
+                    radius: 2
+                    color: riskController.color
+                }
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 18
+                    anchors.rightMargin: 14
+                    anchors.topMargin: 10
+                    anchors.bottomMargin: 10
+                    spacing: 4
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        Text {
+                            text: "●"
+                            color: riskController.color
+                            font.pixelSize: 15
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: riskController.title
+                            color: themePalette.text
+                            font.pixelSize: 15
+                            font.weight: Font.Bold
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+
+                    Repeater {
+                        model: riskController.factors
+                        delegate: Text {
+                            Layout.fillWidth: true
+                            required property string modelData
+                            text: modelData
+                            color: themePalette.muted
+                            font.pixelSize: 13
+                            wrapMode: Text.WordWrap
+                            textFormat: Text.PlainText
+                        }
+                    }
+                }
+            }
+        }
+
         RowLayout {
+            visible: !inCard
             Layout.fillWidth: true
             spacing: 12
 
@@ -41,13 +115,19 @@ Rectangle {
         }
 
         ScrollView {
+            id: summaryScroll
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumHeight: 140
             Layout.maximumHeight: 320
             clip: true
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+            ScrollBar.vertical: AppScrollBar {
+                parent: summaryScroll
+                x: summaryScroll.width - width
+                y: summaryScroll.topPadding
+                height: summaryScroll.availableHeight
+            }
 
             Rectangle {
                 width: parent.width
@@ -210,7 +290,7 @@ Rectangle {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: summaryController.chooseExtra()
+                    onClicked: { summaryController.chooseExtra(); root.done(2) }
                 }
             }
 
@@ -238,7 +318,7 @@ Rectangle {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: summaryController.cancel()
+                    onClicked: { summaryController.cancel(); root.done(0) }
                 }
             }
 
@@ -265,13 +345,18 @@ Rectangle {
                     enabled: summaryController.confirmEnabled
                     hoverEnabled: true
                     cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: summaryController.confirm()
+                    onClicked: { summaryController.confirm(); root.done(1) }
                 }
             }
         }
     }
 
-    Keys.onReturnPressed: summaryController.confirm()
-    Keys.onEscapePressed: summaryController.cancel()
+    Keys.onReturnPressed: {
+        if (summaryController.confirmEnabled) {
+            summaryController.confirm()
+            root.done(1)
+        }
+    }
+    Keys.onEscapePressed: { summaryController.cancel(); root.done(0) }
     Component.onCompleted: forceActiveFocus()
 }

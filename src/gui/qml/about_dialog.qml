@@ -85,7 +85,12 @@ Rectangle {
             clip: true
             contentWidth: availableWidth
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+            ScrollBar.vertical: AppScrollBar {
+                parent: creditsScroll
+                x: creditsScroll.width - width
+                y: creditsScroll.topPadding
+                height: creditsScroll.availableHeight
+            }
 
             ColumnLayout {
                 width: creditsScroll.availableWidth

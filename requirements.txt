@@ -24,3 +24,6 @@ pillow-heif==1.7.0; sys_platform == 'linux'
 # status_bar_c module imports _cffi_backend); required at runtime.
 cffi>=1.17.0
 requests
+# Device engine: the PyPI wheel bundles the native libimobiledevice fork
+# (simpleidevice/_lib) and its shared libplist for every supported platform.
+simpleidevice==1.4.1

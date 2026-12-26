@@ -321,6 +321,7 @@ class IOSSettingsPage(SettingsListView):
 
     def _rebuild_rows(self) -> None:
         self._build_rows()
+        self._reset_nav_scroll()
         self.model.set_rows(self._all_rows)
         self._apply_filter()
 
@@ -343,11 +344,33 @@ class IOSSettingsPage(SettingsListView):
 
     def nav_categories(self) -> list:
         categories = []
-        for row in self._all_rows:
-            if row.kind == COLLAPSE or (row.kind == SECTION and not row.owner):
-                categories.append((row.title, lambda key=row.key:
-                                   self.jump_to_category(key)))
+        for row in self._nav_category_rows():
+            categories.append((row.title, lambda key=row.key:
+                               self.jump_to_category(key)))
         return categories
+
+    def _nav_category_rows(self) -> list:
+        return [row for row in self._all_rows
+                if row.kind == COLLAPSE
+                or (row.kind == SECTION and not row.owner)]
+
+    def _nav_index_for_row(self, row_index: int) -> int:
+        rows = self.model.rows()
+        if not (0 <= row_index < len(rows)):
+            return -1
+        key = None
+        for index in range(row_index, -1, -1):
+            row = rows[index]
+            if row.kind == COLLAPSE or (row.kind == SECTION and not row.owner):
+                key = row.key
+                break
+        if key is None:
+            return -1
+        keys = [row.key for row in self._nav_category_rows()]
+        try:
+            return keys.index(key)
+        except ValueError:
+            return -1
 
     def jump_to_category(self, key: str) -> None:
         row = self._rows.get(key)

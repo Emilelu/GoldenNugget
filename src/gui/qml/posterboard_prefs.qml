@@ -13,13 +13,15 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.leftMargin: 16
-        anchors.rightMargin: 16
         anchors.topMargin: 16
         spacing: 10
 
+        // control_list.qml brings its own 16 px side margins, so only the
+        // toolbar is indented here; the list itself must stay full width.
         RowLayout {
             Layout.fillWidth: true
+            Layout.leftMargin: 16
+            Layout.rightMargin: 16
             spacing: 8
 
             TextField {

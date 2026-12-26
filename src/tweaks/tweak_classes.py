@@ -153,7 +153,7 @@ class ExperimentalBooleanPlistTweak(ReversibleBooleanPlistTweak):
 
 
 def experimental_domain_boolean(location, key, on_value=True, off_value=False):
-    """Spec factory shared by the registry and the additional catalogs."""
+    """Spec factory shared by registry specs."""
     return ExperimentalBooleanPlistTweak(location, key, on_value, off_value)
 
 
@@ -378,3 +378,73 @@ class HandoffPreferenceTweak(TriStateBooleanPlistTweak):
         if self.enabled:
             other_tweaks[self.file_location]['ActivityReceivingAllowed'] = self.value
         return other_tweaks
+
+
+class SettingsPreferenceTweak(Tweak):
+    """A tweak whose value is stored in the Settings store, not on a device plist.
+
+    Used for host-side settings (the Supervision page's supervised switch and
+    organization name) so they join the registry, the tweak catalog, presets
+    and the apply summary like every other tweak.
+    """
+
+    def __init__(self, key, value=None, settings=None):
+        super().__init__(key=key, value=value)
+        if settings is None:
+            from src.utils.settings import Settings
+            settings = Settings("settings")
+        self.settings = settings
+
+    def apply_tweak(self, other_tweaks, **kwargs):
+        # No device plist: the Settings store already holds the value.
+        return other_tweaks
+
+
+class SettingsBooleanTweak(SettingsPreferenceTweak):
+    """A boolean setting kept in the Settings store under ``key``."""
+
+    def __init__(self, key, value=False, settings=None):
+        super().__init__(key, value, settings)
+        stored = self.settings.value(key, None, type=bool)
+        if stored is not None:
+            self.value = bool(stored)
+            self.enabled = bool(stored)
+
+    def set_enabled(self, value):
+        value = bool(value)
+        if self.value is value and self.enabled is value:
+            return
+        self.value = value
+        self.enabled = value
+        self.settings.setValue(self.key, value)
+        try:
+            self.settings.sync()
+        except Exception:
+            pass
+        self._change_bus.notify()
+
+
+class SettingsTextTweak(SettingsPreferenceTweak):
+    """A text setting kept in the Settings store under ``key``."""
+
+    def __init__(self, key, value="", settings=None):
+        super().__init__(key, value, settings)
+        stored = self.settings.value(key, "", type=str)
+        if stored is not None:
+            self.value = str(stored)
+        self.enabled = bool(self.value)
+
+    def set_value(self, new_value, toggle_enabled=True):
+        if not isinstance(new_value, str):
+            raise TypeError("The organization name must be a string.")
+        if self.value == new_value and self.enabled is bool(new_value):
+            return
+        self.value = new_value
+        self.enabled = bool(new_value)
+        self.settings.setValue(self.key, new_value)
+        try:
+            self.settings.sync()
+        except Exception:
+            pass
+        self._change_bus.notify()
+

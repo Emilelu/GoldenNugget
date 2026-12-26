@@ -113,12 +113,24 @@ Rectangle {
         }
 
         ScrollView {
+            id: detailsScroll
             visible: resultController.expanded
             Layout.fillWidth: true
             Layout.preferredHeight: 120
             clip: true
-            ScrollBar.horizontal.policy: ScrollBar.AsNeeded
-            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+            ScrollBar.horizontal: AppScrollBar {
+                parent: detailsScroll
+                orientation: Qt.Horizontal
+                x: detailsScroll.leftPadding
+                y: detailsScroll.height - height
+                width: detailsScroll.availableWidth
+            }
+            ScrollBar.vertical: AppScrollBar {
+                parent: detailsScroll
+                x: detailsScroll.width - width
+                y: detailsScroll.topPadding
+                height: detailsScroll.availableHeight
+            }
 
             TextArea {
                 readOnly: true
@@ -137,12 +149,24 @@ Rectangle {
         }
 
         ScrollView {
+            id: logScroll
             visible: resultController.expanded
             Layout.fillWidth: true
             Layout.preferredHeight: 160
             clip: true
-            ScrollBar.horizontal.policy: ScrollBar.AsNeeded
-            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+            ScrollBar.horizontal: AppScrollBar {
+                parent: logScroll
+                orientation: Qt.Horizontal
+                x: logScroll.leftPadding
+                y: logScroll.height - height
+                width: logScroll.availableWidth
+            }
+            ScrollBar.vertical: AppScrollBar {
+                parent: logScroll
+                x: logScroll.width - width
+                y: logScroll.topPadding
+                height: logScroll.availableHeight
+            }
 
             TextArea {
                 readOnly: true

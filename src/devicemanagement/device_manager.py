@@ -19,18 +19,8 @@ import sys
 import traceback
 from typing import Optional
 
+import simpleidevice.service_connection as _sc
 from simpleidevice.device import list_devices as _sid_list_devices
-
-try:
-    import simpleidevice.service_connection as _sc
-except ImportError:
-    import os
-    import sys
-    _root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-    _sid = os.path.join(_root, "src", "simpleidevice", "python")
-    if _sid not in sys.path:
-        sys.path.insert(0, _sid)
-    import simpleidevice.service_connection as _sc
 from simpleidevice.exceptions import (
     AccessDeniedError,
     ConnectionTerminatedError,
@@ -43,6 +33,7 @@ from simpleidevice.exceptions import (
 )
 from simpleidevice.services.mobile_config import MobileConfigService
 from simpleidevice.services.mobilebackup2 import Mobilebackup2Service
+
 from src.controllers.hotload import HotLoad
 from src.devicemanagement.session import lockdown_session
 from src.exceptions.device_errors import (
@@ -262,7 +253,7 @@ class DeviceManager:
                 device for device in await asyncio.to_thread(_sid_list_devices) if device.is_usb
             ]
         except Exception:
-            sysmsg = QCoreApplication.tr("If you are on Linux, make sure you have usbmuxd and libimobiledevice installed.")
+            sysmsg = QCoreApplication.tr("If you are on Linux, make sure you have usbmuxd installed.")
             if os.name == 'nt':
                 sysmsg = QCoreApplication.tr("Make sure you have the \"Apple Devices\" app from the Microsoft Store or iTunes from Apple's website.")
             show_alert(ApplyAlertMessage(

@@ -43,8 +43,19 @@ Rectangle {
                 anchors.margins: 12
                 clip: true
                 contentWidth: availableWidth
-                ScrollBar.horizontal.policy: ScrollBar.AsNeeded
-                ScrollBar.vertical.policy: ScrollBar.AsNeeded
+                ScrollBar.horizontal: AppScrollBar {
+                    parent: scroll
+                    orientation: Qt.Horizontal
+                    x: scroll.leftPadding
+                    y: scroll.height - height
+                    width: scroll.availableWidth
+                }
+                ScrollBar.vertical: AppScrollBar {
+                    parent: scroll
+                    x: scroll.width - width
+                    y: scroll.topPadding
+                    height: scroll.availableHeight
+                }
 
                 TextArea {
                     id: previewArea

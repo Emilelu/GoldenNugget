@@ -21,6 +21,7 @@ Item {
     property string deviceLabel: "Connect device"
     property string deviceIcon: ""
     property bool deviceConnected: false
+    property bool reduceMotion: false
 
     signal navigateRequested(int page)
     signal presetsRequested()
@@ -41,6 +42,17 @@ Item {
         color: entryMouse.containsMouse
                ? themePalette.surfaceHover
                : modelData.selected ? themePalette.chip : "transparent"
+        scale: entryMouse.pressed ? 0.94 : entryMouse.containsMouse ? 1.03 : 1.0
+
+        Behavior on color {
+            ColorAnimation { duration: root.reduceMotion ? 0 : 140 }
+        }
+        Behavior on scale {
+            NumberAnimation {
+                duration: root.reduceMotion ? 0 : 120
+                easing.type: Easing.OutCubic
+            }
+        }
 
         Row {
             id: entryRow
@@ -89,6 +101,17 @@ Item {
         implicitHeight: root.vertical ? 46 : 42
         radius: 14
         color: utilityMouse.containsMouse ? themePalette.surfaceHover : "transparent"
+        scale: utilityMouse.pressed ? 0.94 : utilityMouse.containsMouse ? 1.03 : 1.0
+
+        Behavior on color {
+            ColorAnimation { duration: root.reduceMotion ? 0 : 140 }
+        }
+        Behavior on scale {
+            NumberAnimation {
+                duration: root.reduceMotion ? 0 : 120
+                easing.type: Easing.OutCubic
+            }
+        }
 
         Row {
             id: utilityRow
@@ -130,6 +153,17 @@ Item {
         radius: 14
         color: deviceMouse.containsMouse
                ? themePalette.surfaceHover : "transparent"
+        scale: deviceMouse.pressed ? 0.94 : deviceMouse.containsMouse ? 1.03 : 1.0
+
+        Behavior on color {
+            ColorAnimation { duration: root.reduceMotion ? 0 : 140 }
+        }
+        Behavior on scale {
+            NumberAnimation {
+                duration: root.reduceMotion ? 0 : 120
+                easing.type: Easing.OutCubic
+            }
+        }
 
         Row {
             id: deviceRow
@@ -158,11 +192,23 @@ Item {
             // Connected indicator: a quiet dot, not another label.
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: root.deviceConnected
                 width: 7
                 height: 7
                 radius: 3.5
                 color: themePalette.success
+                opacity: root.deviceConnected ? 1 : 0
+                visible: opacity > 0
+                scale: root.deviceConnected ? 1 : 0.4
+
+                Behavior on opacity {
+                    NumberAnimation { duration: root.reduceMotion ? 0 : 160 }
+                }
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: root.reduceMotion ? 0 : 180
+                        easing.type: Easing.OutBack
+                    }
+                }
             }
         }
 
@@ -181,10 +227,24 @@ Item {
 
     Rectangle {
         id: dock
+        objectName: "dockPanel"
         width: root.vertical ? 64 : dockRow.implicitWidth + 16
         height: root.vertical ? dockColumn.implicitHeight + 16 : 56
         radius: 24
         color: "transparent"
+
+        Behavior on width {
+            NumberAnimation {
+                duration: root.reduceMotion ? 0 : 180
+                easing.type: Easing.OutCubic
+            }
+        }
+        Behavior on height {
+            NumberAnimation {
+                duration: root.reduceMotion ? 0 : 180
+                easing.type: Easing.OutCubic
+            }
+        }
 
         GlassSurface {
             anchors.fill: parent
@@ -198,7 +258,8 @@ Item {
                          ? undefined : parent.bottom
         anchors.top: root.vertical || root.edge !== "top"
                       ? undefined : parent.top
-        anchors.left: root.vertical ? parent.left : undefined
+        anchors.left: root.vertical && root.edge !== "right"
+                      ? parent.left : undefined
         anchors.right: root.vertical && root.edge === "right"
                        ? parent.right : undefined
         anchors.margins: 12
@@ -217,6 +278,8 @@ Item {
             }
 
             UtilityEntry {
+                id: horizontalMore
+                objectName: "moreDockEntry"
                 label: "More"
                 iconPath: ":/icon/globe.svg"
                 onActivated: root.moreRequested()
@@ -243,6 +306,8 @@ Item {
             }
 
             UtilityEntry {
+                id: verticalMore
+                objectName: "moreDockEntry"
                 label: "More"
                 iconPath: ":/icon/globe.svg"
                 onActivated: root.moreRequested()
@@ -256,12 +321,67 @@ Item {
         }
     }
 
+    // The popup hangs off the More button (not the dock's centre) so it reads
+    // as a menu for that entry.
+    readonly property Item moreEntry: root.vertical ? verticalMore : horizontalMore
+    readonly property Item moreRow: root.vertical ? dockColumn : dockRow
+    readonly property real moreLeft: dock.x + moreRow.x + moreEntry.x
+    readonly property real moreRight: moreLeft + moreEntry.width
+    readonly property real moreBottom: dock.y + moreRow.y + moreEntry.y
+                          + moreEntry.height
+    readonly property bool popupOnLeft: root.vertical
+                          && dock.x + dock.width / 2 > root.width / 2
+
     Rectangle {
         id: popup
-        visible: root.popupVisible
-        width: 300
+        objectName: "dockPopup"
+        visible: root.popupVisible || opacity > 0
+        enabled: root.popupVisible
+        width: Math.min(300, Math.max(160, root.width - 24))
         height: Math.min(520, popupColumn.implicitHeight + 24)
         color: "transparent"
+        opacity: root.popupVisible ? 1 : 0
+        scale: root.popupVisible ? 1 : 0.92
+        transformOrigin: root.vertical
+                         ? (root.popupOnLeft ? Item.BottomRight : Item.BottomLeft)
+                         : (root.edge === "top" ? Item.TopRight : Item.BottomRight)
+
+        x: {
+            if (root.vertical) {
+                const rawX = root.popupOnLeft
+                        ? dock.x - popup.width - 10
+                        : dock.x + dock.width + 10
+                return Math.max(12, Math.min(root.width - popup.width - 12, rawX))
+            }
+            return Math.max(12, Math.min(root.width - popup.width - 12,
+                                         root.moreRight - popup.width))
+        }
+        y: {
+            if (root.vertical) {
+                const rawY = root.moreBottom - popup.height
+                return Math.max(12, Math.min(root.height - popup.height - 12, rawY))
+            }
+            const rawY = root.edge === "top"
+                    ? dock.y + dock.height + 10
+                    : dock.y - popup.height - 10
+            return Math.max(12, Math.min(root.height - popup.height - 12, rawY))
+        }
+
+        Behavior on opacity {
+            NumberAnimation { duration: root.reduceMotion ? 0 : 150 }
+        }
+        Behavior on scale {
+            NumberAnimation {
+                duration: root.reduceMotion ? 0 : 190
+                easing.type: Easing.OutCubic
+            }
+        }
+        Behavior on height {
+            NumberAnimation {
+                duration: root.reduceMotion ? 0 : 180
+                easing.type: Easing.OutCubic
+            }
+        }
 
         GlassSurface {
             anchors.fill: parent
@@ -271,19 +391,19 @@ Item {
             frosted: false
         }
 
-        anchors.horizontalCenter: root.vertical ? undefined : dock.horizontalCenter
-        anchors.right: root.vertical ? dock.right : undefined
-        anchors.bottom: root.vertical ? dock.verticalCenter : dock.top
-        anchors.top: root.vertical ? undefined
-                    : root.edge === "top" ? dock.bottom : undefined
-        anchors.margins: 10
-
         ScrollView {
+            id: popupScroll
             anchors.fill: parent
             anchors.margins: 12
             contentWidth: availableWidth
             clip: true
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            ScrollBar.vertical: AppScrollBar {
+                parent: popupScroll
+                x: popupScroll.width - width
+                y: popupScroll.topPadding
+                height: popupScroll.availableHeight
+            }
 
             Column {
                 id: popupColumn
@@ -312,6 +432,12 @@ Item {
                         radius: 12
                         color: popupMouse.containsMouse
                                ? themePalette.surfaceHover : "transparent"
+
+                        Behavior on color {
+                            ColorAnimation {
+                                duration: root.reduceMotion ? 0 : 120
+                            }
+                        }
 
                         Row {
                             anchors.left: parent.left

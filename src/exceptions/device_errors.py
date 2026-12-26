@@ -5,20 +5,11 @@ import re
 try:
     import simpleidevice.exceptions as pm3_exc
 except ImportError:
-    import os
-    import sys
-    _root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-    _sid = os.path.join(_root, "src", "simpleidevice", "python")
-    if _sid not in sys.path:
-        sys.path.insert(0, _sid)
-    try:
-        import simpleidevice.exceptions as pm3_exc
-    except ImportError:
-        # The engine can be missing entirely (a partial bundle, a CLI-only
-        # install). This module sits on the startup path through
-        # src.exceptions.crash_handler, so a hard failure here would kill the
-        # app before it could report anything: classify without it instead.
-        pm3_exc = None  # type: ignore[assignment]
+    # The engine can be missing entirely (a partial bundle, a CLI-only
+    # install). This module sits on the startup path through
+    # src.exceptions.crash_handler, so a hard failure here would kill the
+    # app before it could report anything: classify without it instead.
+    pm3_exc = None  # type: ignore[assignment]
 
 
 class _MissingEngineError(Exception):

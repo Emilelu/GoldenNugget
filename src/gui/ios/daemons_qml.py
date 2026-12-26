@@ -18,10 +18,15 @@ from awesomeui.liquid.controls import PAGE_BOTTOM_INSET
 from src.controllers.favorites import TweakFavorites
 from src.controllers.hotload import HotLoad
 from src.gui.ios.control_model import ControlIconProvider, ControlListModel
+from src.gui.ios.nav_scroll import NavScrollSync
 from src.gui.qml_support import QmlPage, theme_palette
 from src.gui.theme import ColorThemeManager
 from src.tweaks.daemon_descriptions import DAEMON_DESCRIPTIONS
-from src.tweaks.daemons_tweak import Daemon
+from src.tweaks.daemons_tweak import (
+    ADDITIONAL_DAEMON_CONTROLS,
+    ADDITIONAL_DAEMONS,
+    Daemon,
+)
 from src.tweaks.tweak_loader import load_daemons
 from src.tweaks.tweaks import TweakID, tweaks
 
@@ -99,12 +104,17 @@ class _DaemonsController(QObject):
     def setMasterEnabled(self, checked: bool) -> None:
         self._content._on_master_toggled(bool(checked))
 
+    @Slot(int)
+    def setTopRow(self, row: int) -> None:
+        self._content._set_nav_top_row(row)
 
-class QmlDaemonsContent(QmlPage):
+
+class QmlDaemonsContent(NavScrollSync, QmlPage):
     """Master switch, search, filter and the QML daemon list."""
 
     def __init__(self, window, parent=None):
         self.window = window
+        self._reset_nav_scroll()
 
         load_daemons()
         self.daemons_tweak = tweaks[TweakID.Daemons]
@@ -137,6 +147,7 @@ class QmlDaemonsContent(QmlPage):
             "daemons_page.qml",
             {
                 "daemonsController": self._controller,
+                "rowReceiver": self._controller,
                 "controlModel": self.model,
                 "iconVersion": self._icon_version,
                 "emptyHint": "",
@@ -241,9 +252,6 @@ class QmlDaemonsContent(QmlPage):
             (QCoreApplication.translate("Nugget", 'Disable Apple Feature Trials'), Daemon.Triald, ""),
             (QCoreApplication.translate("Nugget", 'Disable Social Account Helper'), Daemon.Sociald, ""),
         ]
-        from src.tweaks.additional_daemon_controls import ADDITIONAL_DAEMON_CONTROLS
-        from src.tweaks.daemons_tweak import ADDITIONAL_DAEMONS
-
         for daemon in ADDITIONAL_DAEMONS:
             title, description = ADDITIONAL_DAEMON_CONTROLS[daemon.name]
             entries.append((self.tr(title), daemon, self.tr(description)))
@@ -258,14 +266,14 @@ class QmlDaemonsContent(QmlPage):
     def _build_rows(self) -> list:
         from src.controllers.feature_news import FeatureNews
         from src.gui.ios.control_model import CONTROL, HEADER, ControlRow
-        from src.gui.ios.daemon_categories import (
+        from src.gui.ios.feature_news import control_title
+        from src.tweaks.daemons_tweak import (
             ACCOUNTS_CATEGORY,
             CATEGORY_ORDER,
             DAEMON_CATEGORIES,
             REPORTS_CATEGORY,
             RISKY_DAEMON_NAMES,
         )
-        from src.gui.ios.feature_news import control_title
 
         favorites = self._favorites.names()
         hidden = self.daemons_tweak.never_enable
@@ -362,6 +370,7 @@ class QmlDaemonsContent(QmlPage):
         return rows
 
     def rebuild(self) -> None:
+        self._reset_nav_scroll()
         self.model.set_rows(self._build_rows())
         self._refresh_counts()
         self._sync_analytics_row()
@@ -743,6 +752,24 @@ class QmlDaemonsContent(QmlPage):
                 categories.append((row.title, lambda name=row.category:
                                    self.jump_to_category(name)))
         return categories
+
+    def _nav_index_for_row(self, row_index: int) -> int:
+        rows = self.model.rows()
+        if not (0 <= row_index < len(rows)):
+            return -1
+        category = None
+        for index in range(row_index, -1, -1):
+            row = rows[index]
+            if row.kind == 0:
+                category = row.category
+                break
+        if category is None:
+            return -1
+        keys = [row.category for row in self._rows if row.kind == 0]
+        try:
+            return keys.index(category)
+        except ValueError:
+            return -1
 
     def jump_to_category(self, category: str) -> None:
         for index, row in enumerate(self.model.rows()):

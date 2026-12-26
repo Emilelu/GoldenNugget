@@ -3,6 +3,7 @@
 //   themePalette, texts, videoController.
 
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 
 Flickable {
@@ -11,6 +12,15 @@ Flickable {
     contentHeight: column.implicitHeight + 32 + bottomInset
     clip: true
     boundsBehavior: Flickable.StopAtBounds
+
+    ScrollBar.vertical: AppScrollBar {
+        anchors.right: parent.right
+        anchors.rightMargin: 4
+    }
+
+    SmoothWheel {
+        flickable: root
+    }
 
     component CheckRow: Item {
         id: checkRow

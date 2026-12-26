@@ -55,6 +55,15 @@ Item {
     signal colorHexEdited(string text)
     signal colorClearRequested()
 
+    onIsOpenChanged: {
+        // If the card is already fully hidden (isOpen toggled open then closed
+        // before the slide could start), no y animation runs, so report the
+        // dismissal directly instead of waiting for an onYChanged that never
+        // comes.
+        if (!isOpen && card.y >= root.height)
+            root.dismissed()
+    }
+
     onContentItemChanged: {
         if (contentItem) {
             contentItem.parent = contentHost
@@ -436,6 +445,8 @@ Item {
                         spacing: 2
                         model: root.choiceRows
                         boundsBehavior: Flickable.StopAtBounds
+
+                        ScrollBar.vertical: AppScrollBar {}
 
                         SmoothWheel { flickable: choiceList }
 

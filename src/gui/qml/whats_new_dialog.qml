@@ -38,11 +38,17 @@ Rectangle {
         }
 
         ScrollView {
+            id: whatsNewScroll
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+            ScrollBar.vertical: AppScrollBar {
+                parent: whatsNewScroll
+                x: whatsNewScroll.width - width
+                y: whatsNewScroll.topPadding
+                height: whatsNewScroll.availableHeight
+            }
 
             Rectangle {
                 width: parent.width

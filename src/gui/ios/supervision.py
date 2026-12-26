@@ -5,8 +5,9 @@ supervision, the organization name, and the Skip Setup dependency that gates
 them. The lock-screen supervision text tweak stays with the SpringBoard tweaks.
 
 The page content is drawn by QML (``src/gui/qml/supervision_list.qml``) from a
-:class:`SupervisionListModel`; this module owns the behavior (persisting the
-preference, the organization name prompt and the dependency state).
+:class:`SupervisionListModel`; this module owns the behavior (the registry
+tweaks for the supervised switch and organization name, the organization
+name prompt and the dependency state).
 """
 
 
@@ -23,10 +24,20 @@ from src.gui.ios.supervision_model import (
 )
 from src.gui.ios.supervision_qml import SupervisionController, SupervisionListView
 from src.gui.theme import ColorThemeManager
+from src.tweaks.tweak_names import TweakID
 
 
 def _tr(text: str) -> str:
     return QCoreApplication.translate("Nugget", text)
+
+
+def _supervision_tweak(tid):
+    """Look up a Settings-backed supervision tweak (loads the registry)."""
+    from src.tweaks.tweak_loader import load_plist_tweaks
+    from src.tweaks.tweaks import tweaks
+
+    load_plist_tweaks()
+    return tweaks.get(tid)
 
 
 class IOSSupervisionPage(SupervisionListView):
@@ -56,6 +67,10 @@ class IOSSupervisionPage(SupervisionListView):
 
     def _rebuild(self):
         pref = self.window.device_manager.pref_manager
+        sup_tweak = _supervision_tweak(TweakID.supervised)
+        org_tweak = _supervision_tweak(TweakID.organization_name)
+        supervised = bool(sup_tweak.value) if sup_tweak is not None else bool(pref.supervised)
+        organization_name = org_tweak.value if org_tweak is not None else (pref.organization_name or "")
         self.model.set_rows([
             SupervisionRow(NOTE, title=_tr(
                 "Configure device supervision for Skip Setup. Supervision only "
@@ -64,13 +79,13 @@ class IOSSupervisionPage(SupervisionListView):
             SupervisionRow(
                 SWITCH, key="supervised",
                 title=_tr("Enable Supervision * (requires Skip Setup)"),
-                checked=bool(pref.supervised), enabled=bool(pref.skip_setup)),
+                checked=supervised, enabled=bool(pref.skip_setup)),
             SupervisionRow(
                 VALUE, key="organization",
                 title=_tr("Enter Organization Name"),
-                value=pref.organization_name or QCoreApplication.translate(
+                value=organization_name or QCoreApplication.translate(
                     "MainWindow", "None"),
-                enabled=bool(pref.skip_setup and pref.supervised),
+                enabled=bool(pref.skip_setup and supervised),
                 buttons=[_tr("Edit")]),
         ])
         self._sync_setting_dependencies()
@@ -82,11 +97,16 @@ class IOSSupervisionPage(SupervisionListView):
     def _on_switch_toggled(self, key: str, checked: bool):
         if key != "supervised":
             return
-        pref = self.window.device_manager.pref_manager
-        pref.supervised = checked
-        self.window.settings.setValue("supervised", checked)
+        tweak = _supervision_tweak(TweakID.supervised)
+        if tweak is not None:
+            tweak.set_enabled(checked)
+            self.window.device_manager.pref_manager.supervised = bool(tweak.value)
+        else:
+            pref = self.window.device_manager.pref_manager
+            pref.supervised = checked
+            self.window.settings.setValue("supervised", checked)
+            self.window._sync_settings()
         self._sync_setting_dependencies()
-        self.window._sync_settings()
 
     def _on_row_button(self, key: str, index: int):
         if key == "organization" and index == 0:
@@ -94,13 +114,18 @@ class IOSSupervisionPage(SupervisionListView):
 
     def _edit_organization_name(self):
         pref = self.window.device_manager.pref_manager
+        org_tweak = _supervision_tweak(TweakID.organization_name)
+        if org_tweak is not None:
+            initial = org_tweak.value or ""
+        else:
+            initial = pref.organization_name or ""
         dock = getattr(self.window, "bottom_navigation", None)
         card = getattr(dock, "bottom_card", None)
         if card is None:
             return
         text, accepted = card.prompt(
             _tr("Enter Organization Name"), _tr("Enter value:"),
-            initial=pref.organization_name or "",
+            initial=initial,
             confirm_text=_tr("OK"), cancel_text=_tr("Cancel"))
         if not accepted:
             return
@@ -112,10 +137,15 @@ class IOSSupervisionPage(SupervisionListView):
             self.model.refresh_row(row)
 
     def _on_org_name_edited(self, text: str):
-        pref = self.window.device_manager.pref_manager
-        pref.organization_name = text
-        self.window.settings.setValue("organization_name", text)
-        self.window._sync_settings()
+        tweak = _supervision_tweak(TweakID.organization_name)
+        if tweak is not None:
+            tweak.set_value(text)
+            self.window.device_manager.pref_manager.organization_name = text
+        else:
+            pref = self.window.device_manager.pref_manager
+            pref.organization_name = text
+            self.window.settings.setValue("organization_name", text)
+            self.window._sync_settings()
 
     # ------------------------------------------------------------------
     # state

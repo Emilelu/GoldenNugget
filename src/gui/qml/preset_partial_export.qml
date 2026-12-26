@@ -33,7 +33,7 @@ Rectangle {
             spacing: 2
             boundsBehavior: Flickable.StopAtBounds
 
-            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+            ScrollBar.vertical: AppScrollBar {}
 
             delegate: Item {
                 id: rowItem

@@ -53,9 +53,6 @@ if sys.platform == 'win32':
 
 # Add src/qt to path so the bundled resources/fonts can be found
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src", "qt"))
-# simpleidevice ships as a submodule under src/simpleidevice; its Python
-# package lives in python/simpleidevice, so expose it without a symlink.
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src", "simpleidevice", "python"))
 
 # 1. SILENCE WARNINGS
 warnings.filterwarnings("ignore")
@@ -73,8 +70,8 @@ from src.gui.logger import get_logger, setup_logging
 install_crash_handler()
 print("[init] CrashHandler installed")
 
-# Native device stack gate: the app cannot function without the
-# simpleidevice submodule, so block startup with a
+# Native device stack gate: the app cannot function without the installed
+# simpleidevice package, so block startup with a
 # clear message instead of crashing deep in the device manager.
 from src.gui.os_gate import warn_and_exit as _warn_and_exit
 

@@ -340,6 +340,7 @@ if TYPE_CHECKING:
         _schedule_device_event_refresh: Any
         _defer_until_posterboard_ready: Any
         built_page: Any
+        ensure_apply_page: Any
         page_at: Any
         show_ios_page: Any
         toggle_thread_btns: Any
@@ -998,7 +999,14 @@ class NavigationMixin(_WindowBase):
                 seen.add(label)
                 categories.append((label, lambda p=page, name=label:
                                    self._jump_to_page_section(p, name)))
-        self.ios_nav.set_categories(categories)
+        selected = -1
+        active = getattr(page, "nav_selected_index", None) if page is not None else None
+        if callable(active):
+            try:
+                selected = int(active())
+            except (TypeError, ValueError):
+                selected = -1
+        self.ios_nav.set_categories(categories, selected)
         right = self._nav_right_actions.get(index)
         if right:
             self.ios_nav.set_right_actions(_right_action_list(right))
@@ -1047,6 +1055,10 @@ class NavigationMixin(_WindowBase):
                 return
 
     def show_ios_page(self, index: int):
+        if index == 6:
+            # Index 6 is the former Apply page; its UI lives in the bottom card.
+            self.open_apply_card()
+            return
         if index == 11:
             from src.devicemanagement.passcode_support import (
                 current_passcode_theme_reason,
@@ -1077,6 +1089,9 @@ class NavigationMixin(_WindowBase):
         then slides the incoming page in. Home enters from the left when it is
         opened as the destination of a back navigation.
         """
+        if index == 6:
+            self.open_apply_card()
+            return
         stack = self.ios_pages
         if not isinstance(index, int) or index < 0 or index >= stack.count():
             return
@@ -1199,6 +1214,13 @@ class ApplyMixin(_WindowBase):
     # backup cache from the pre-apply summary (QDialog.Accepted=1/Rejected=0).
     _SUMMARY_UPDATE_CACHE = 2
 
+    def open_apply_card(self) -> None:
+        """Reveal the Apply UI in the shared bottom card (over the iOS shell)."""
+        stack = getattr(self, "content_stack", None)
+        if stack is not None:
+            stack.setCurrentIndex(0)
+        self.ensure_apply_page().open_card()
+
     def update_label(self, txt: str):
         # Mirror progress into the iOS surfaces (home indicator + Apply page)
         try:
@@ -1215,7 +1237,9 @@ class ApplyMixin(_WindowBase):
                                "The device rebooted while applying tweaks. "
                                "Unlock it and keep it connected."))
                 self.ios_home.show_process_status(txt)
-                self.ios_apply.set_status(txt)
+                apply_page = self.built_page("ios_apply")
+                if apply_page is not None:
+                    apply_page.set_status(txt)
         except Exception:
             pass
 
@@ -1223,8 +1247,11 @@ class ApplyMixin(_WindowBase):
     def remove_tweaks_clicked(self):
         if not self.device_manager.get_current_device_udid():
             return
-        dialog = ResetDialog(device_manager=self.device_manager, apply_reset=self.apply_changes)
-        dialog.exec()
+        dialog = ResetDialog(device_manager=self.device_manager,
+                             apply_reset=self.apply_changes, window=self)
+        result = dialog.exec()
+        if result == 1:
+            self.apply_changes(reset_pages=dialog.selected_pages)
 
 
     @QtCore.Slot()
@@ -1337,11 +1364,11 @@ class ApplyMixin(_WindowBase):
                 lines.append(compatibility_warning)
             from src.gui.ios.components import IOSSummaryDialog
             report = self._risk_report()
-            risk_panel = acknowledge = None
+            risk_controller = acknowledge = None
             if report is not None:
                 from src.controllers.risk_assessment import RiskLevel
-                from src.gui.ios.risk_panel import RiskPanel
-                risk_panel = RiskPanel(report)
+                from src.gui.ios.risk_panel import _RiskController
+                risk_controller = _RiskController(report)
                 if report.level == RiskLevel.HIGH:
                     acknowledge = QCoreApplication.translate(
                         "RiskAssessment", "I understand the risks and want to apply anyway")
@@ -1356,16 +1383,18 @@ class ApplyMixin(_WindowBase):
                 confirm_text=QCoreApplication.translate("Nugget", "Apply"),
                 extra_button=(QCoreApplication.translate("Nugget", "Update Cache")
                               if cache_enabled else ""),
-                parent=self, details_callback=self._show_apply_preview,
-                header_widget=risk_panel, acknowledge_text=acknowledge or "",
-                preview_callback=self.show_device_twin)
+                parent=self, window=self,
+                details_callback=lambda _: self._show_apply_preview(self),
+                risk_controller=risk_controller,
+                acknowledge_text=acknowledge or "",
+                preview_callback=lambda _: self.show_device_twin(self))
             res = dlg.exec()
             if res == self._SUMMARY_UPDATE_CACHE:
                 self._run_cache_update()
                 # Re-open the summary (with the refreshed cache date) so the
                 # user can review and then confirm or cancel.
                 continue
-            if res != QtWidgets.QDialog.Accepted:
+            if res != 1:
                 return False
             return self._confirm_tweak_conflicts()
 
@@ -1607,7 +1636,7 @@ class ApplyMixin(_WindowBase):
 
     def apply_changes(self, reset_pages: list=None):
         if self.apply_in_progress or getattr(self, '_cache_restore_in_progress', False):
-            self.show_ios_page(6)
+            self.open_apply_card()
             return
         if not self.device_manager.get_current_device_udid():
             _show_message(
@@ -1636,7 +1665,7 @@ class ApplyMixin(_WindowBase):
             self.dismiss_operation_result()
             self.apply_in_progress = True
             self._attention_notified = False
-            self.show_ios_page(6)
+            self.open_apply_card()
             self.toggle_thread_btns(disabled=True)
             self.worker_thread = ApplyThread(manager=self.device_manager, settings=self.settings, reset_pages=reset_pages)
             self.worker_thread.progress.connect(self.update_label)
@@ -1735,7 +1764,7 @@ class ApplyMixin(_WindowBase):
             ), log_to_console=False)
             return
         self._cache_restore_in_progress = True
-        self.show_ios_page(6)
+        self.open_apply_card()
         # Hold the thread on the window like ApplyThread/RefreshDevicesThread
         # do. A bare local reference lets the Python wrapper be garbage-
         # collected while the native thread is still running, which Qt reports
@@ -1796,6 +1825,9 @@ class ApplyMixin(_WindowBase):
             except Exception:
                 pass
         self._schedule_device_event_refresh()
+        experience = getattr(self, "liquid", None)
+        if experience is not None:
+            experience.restore.sync_apply_button()
 
 
     def _cache_restore_thread_finished(self):
@@ -1884,7 +1916,7 @@ class ApplyMixin(_WindowBase):
             body = error_msg
         notify(self.tr('Apply Done!') if success else self.tr('Apply Failed!'), body)
         if self.content_stack.currentWidget() is getattr(self, "connect_placeholder", None):
-            self.show_ios_page(6)
+            self.open_apply_card()
         self.ios_home.device_details.update_info()
         self.ios_apply.set_status("")
         # Show completion indicator on the iOS home page
@@ -1914,7 +1946,10 @@ class ApplyMixin(_WindowBase):
     def dismiss_operation_result(self):
         self._operation_result_visible = False
         self.ios_home.result_card.hide()
-        self.ios_apply.result_card.hide()
+        apply_page = self.built_page("ios_apply")
+        if apply_page is not None:
+            apply_page.result_card.hide()
+            apply_page.close_card()
 
     def prompt_first_launch_backup(self) -> bool:
         dialog = _show_message(
@@ -1954,8 +1989,10 @@ class ApplyMixin(_WindowBase):
             if disabled:
                 experience.restore.hide()
                 experience.restore_changes_panel.hide()
+            experience.restore.sync_apply_button()
         self.ios_home.set_operation_busy(self.apply_in_progress or getattr(self, "_cache_restore_in_progress", False))
-        if disabled or not self.apply_in_progress:
-            self.ios_apply.set_busy(disabled)
+        apply_page = self.built_page("ios_apply")
+        if apply_page is not None and (disabled or not self.apply_in_progress):
+            apply_page.set_busy(disabled)
         if disabled or not self.refresh_in_progress:
             return

@@ -38,8 +38,10 @@ from awesomeui.controls import (
     _auto_retheme,
 )
 from awesomeui.liquid.controls import LiquidCard, LiquidSwitch
-from src.gui.qml_support import QmlView
+from src.gui.ios.risk_panel import _RiskController
+from src.gui.qml_support import QmlPage
 from src.gui.theme import ColorThemeManager, t, theme_pixmap
+from src.gui.theme.theme_manager import connect_visible_theme
 from src.gui.widgets import IOSSearchField
 
 # This module is also the shared import point for the iOS widgets: the tweaks,
@@ -240,10 +242,11 @@ class NumberInputDialog(QDialog):
 class _SummaryController(QObject):
     changed = Signal()
 
-    def __init__(self, dialog, title, lines, muted, confirm_text, extra_text,
-                 acknowledge_text, has_details, has_preview, parent=None):
+    def __init__(self, title, lines, muted, confirm_text, extra_text,
+                 acknowledge_text, has_details, has_preview,
+                 risk_controller=None, details_callback=None,
+                 preview_callback=None, parent=None):
         super().__init__(parent)
-        self._dialog = dialog
         self._title = title
         self._lines = list(lines)
         self._muted = muted
@@ -254,9 +257,15 @@ class _SummaryController(QObject):
         self._acknowledge_text = acknowledge_text
         self._has_details = has_details
         self._has_preview = has_preview
+        self._risk_controller = risk_controller
+        self._details_callback = details_callback
+        self._preview_callback = preview_callback
         self._details_text = QCoreApplication.translate("ApplyPreview", "View changes")
         self._preview_text = QCoreApplication.translate("DeviceTwin", "Preview on iPhone")
         self._confirm_enabled = not acknowledge_text
+        self._confirmed = False
+        self._cancelled = False
+        self._extra = False
 
     @Property(str, notify=changed)
     def title(self):
@@ -294,6 +303,10 @@ class _SummaryController(QObject):
     def hasPreview(self):
         return self._has_preview
 
+    @Property(bool, notify=changed)
+    def hasRisk(self):
+        return self._risk_controller is not None
+
     @Property(str, notify=changed)
     def detailsText(self):
         return self._details_text
@@ -313,73 +326,85 @@ class _SummaryController(QObject):
 
     @Slot()
     def confirm(self):
-        if self._confirm_enabled:
-            self._dialog.accept()
+        self._confirmed = True
+        self.changed.emit()
 
     @Slot()
     def cancel(self):
-        self._dialog.reject()
+        self._cancelled = True
+        self.changed.emit()
 
     @Slot()
     def chooseExtra(self):
-        self._dialog.done(self._dialog._extra_result)
+        self._extra = True
+        self.changed.emit()
 
     @Slot()
     def showDetails(self):
-        if self._dialog._details_callback is not None:
-            self._dialog._details_callback(self._dialog)
+        if self._details_callback is not None:
+            self._details_callback(self)
 
     @Slot()
     def showPreview(self):
-        if self._dialog._preview_callback is not None:
-            self._dialog._preview_callback(self._dialog)
+        if self._preview_callback is not None:
+            self._preview_callback(self)
 
 
-class IOSSummaryDialog(QDialog):
-    """iOS-style confirm dialog listing what an action will do.
+class _SummaryContent(QmlPage):
+    """Pre-apply summary QML content shown inside the bottom card."""
 
-    Built for the pre-apply summary: takes a title, a list of ``lines`` and an
-    optional muted footer note, then offers Cancel / a themed confirm button.
-    ``exec()`` returns ``QDialog.Accepted`` when the user confirms.
+    def __init__(self, controller, risk_controller=None, window=None,
+                 parent=None):
+        props = {"summaryController": controller}
+        if risk_controller is not None:
+            props["riskController"] = risk_controller
+        engine = window.ios_pages.qml_engine() if window else None
+        super().__init__(
+            engine, "apply_summary.qml", props,
+            parent=parent or window,
+        )
+        self.item.setProperty("inCard", True)
+        connect_visible_theme(self)
 
-    An optional ``extra_button`` (e.g. "Update Cache") renders as an
-    additional themed button that returns ``extra_result`` (default 2) so the
-    caller can branch on it without closing with a plain confirm.
+    def _retheme(self):
+        self.apply_theme()
+
+
+class IOSSummaryDialog:
+    """Pre-apply summary shown inside the bottom card.
+
+    ``exec()`` shows the summary in the shared bottom card (modal, via a local
+    event loop) and returns 1 when the user confirms, 0 when cancelled,
+    or ``extra_result`` (default 2) when the extra button (e.g. "Update
+    Cache") is clicked.
     """
     def __init__(self, title: str, lines: list[str], muted: str = "",
                  confirm_text: str = "", extra_button: str = "",
                  extra_result: int = 2, parent=None, details_callback=None,
-                 header_widget=None, acknowledge_text: str = "", preview_callback=None):
-        super().__init__(parent)
-        self.setWindowTitle(title)
-        self.setModal(True)
-        self.setMinimumWidth(560)
+                 risk_controller=None, acknowledge_text: str = "",
+                 preview_callback=None, window=None):
+        self._title = title
         self._extra_result = extra_result
-        self._details_callback = details_callback
-        self._preview_callback = preview_callback
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-        if header_widget is not None:
-            holder = QWidget(self)
-            holder_layout = QVBoxLayout(holder)
-            holder_layout.setContentsMargins(24, 20, 24, 0)
-            header_widget.setParent(holder)
-            holder_layout.addWidget(header_widget)
-            layout.addWidget(holder)
+        self._window = window or parent
         self._controller = _SummaryController(
-            self, title, lines, muted, confirm_text, extra_button,
+            title, lines, muted, confirm_text, extra_button,
             acknowledge_text, details_callback is not None,
-            preview_callback is not None)
-        self.view = QmlView(
-            "apply_summary.qml",
-            {"summaryController": self._controller},
-            clear_color="bg_primary",
-        )
-        layout.addWidget(self.view, 1)
-        self.resize(640, max(320, min(560, 200 + len(lines) * 34)))
-        ColorThemeManager.instance().theme_changed.connect(self._retheme)
-        self._retheme()
+            preview_callback is not None,
+            risk_controller=risk_controller,
+            details_callback=details_callback,
+            preview_callback=preview_callback)
+        self._content = _SummaryContent(
+            self._controller, risk_controller=risk_controller,
+            window=self._window, parent=self._window)
 
-    def _retheme(self):
-        self.view.apply_theme()
+    def exec(self) -> int:
+        dock = getattr(self._window, "bottom_navigation", None) if self._window else None
+        card = getattr(dock, "bottom_card", None) if dock else None
+        if card is None:
+            return -1
+        return card.show_content_modal(
+            self._title, self._content.item)
+
+    @property
+    def controller(self):
+        return self._controller

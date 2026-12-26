@@ -27,6 +27,7 @@ from awesomeui.liquid.controls import PAGE_BOTTOM_INSET
 from src.controllers.settings import Settings
 from src.devicemanagement.device_capabilities import device_os_name
 from src.gui.ios.control_model import ControlIconProvider, ControlListModel
+from src.gui.ios.nav_scroll import NavScrollSync
 from src.gui.qml_support import QmlPage, theme_palette
 from src.gui.theme import ColorThemeManager
 from src.tweaks.status_bar.status_setter import StatusBarItem
@@ -92,12 +93,17 @@ class _StatusBarController(QObject):
     def setMasterEnabled(self, checked: bool) -> None:
         self._content._on_enabled_toggled(bool(checked))
 
+    @Slot(int)
+    def setTopRow(self, row: int) -> None:
+        self._content._set_nav_top_row(row)
 
-class QmlStatusBarContent(QmlPage):
+
+class QmlStatusBarContent(NavScrollSync, QmlPage):
     """The Status Bar rows and their editors, drawn by QML."""
 
     def __init__(self, window, parent=None):
         self.window = window
+        self._reset_nav_scroll()
         self.status_manager = tweaks[TweakID.StatusBar]
         self._rows: list = []
         self._built_version = None
@@ -113,6 +119,7 @@ class QmlStatusBarContent(QmlPage):
             "statusbar_page.qml",
             {
                 "statusbarController": self._controller,
+                "rowReceiver": self._controller,
                 "controlModel": self.model,
                 "iconVersion": self._icon_version,
                 "emptyHint": "",
@@ -387,6 +394,7 @@ class QmlStatusBarContent(QmlPage):
         return handler
 
     def rebuild(self) -> None:
+        self._reset_nav_scroll()
         self._built_version = self._current_version()
         rows = self._build_rows()
         ios27 = self._is_ios27()
@@ -644,6 +652,24 @@ class QmlStatusBarContent(QmlPage):
     def nav_categories(self) -> list:
         return [(row.title, lambda name=row.category: self.jump_to_category(name))
                 for row in self.model.rows() if row.kind == 0]
+
+    def _nav_index_for_row(self, row_index: int) -> int:
+        rows = self.model.rows()
+        if not (0 <= row_index < len(rows)):
+            return -1
+        category = None
+        for index in range(row_index, -1, -1):
+            row = rows[index]
+            if row.kind == 0:
+                category = row.category
+                break
+        if category is None:
+            return -1
+        keys = [row.category for row in rows if row.kind == 0]
+        try:
+            return keys.index(category)
+        except ValueError:
+            return -1
 
     def jump_to_category(self, category: str) -> None:
         for index, row in enumerate(self.model.rows()):

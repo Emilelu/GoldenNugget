@@ -6,6 +6,7 @@
 // rowConvertChecked.
 
 import QtQuick
+import QtQuick.Controls
 
 Item {
     id: root
@@ -16,12 +17,15 @@ Item {
         anchors.fill: parent
         anchors.leftMargin: 16
         anchors.rightMargin: 16
+        anchors.topMargin: 16
         clip: true
         model: tendieModel
         spacing: 0
         reuseItems: true
         boundsBehavior: Flickable.StopAtBounds
         cacheBuffer: 600
+
+        ScrollBar.vertical: AppScrollBar {}
 
         // One wheel notch scrolls further than the stock Flickable step.
         SmoothWheel {
@@ -32,12 +36,12 @@ Item {
         // the empty and the filled state.
         header: Item {
             width: list.width
-            height: downloadCard.height + 16
+            height: downloadCard.height + 8
 
             Rectangle {
                 id: downloadCard
                 x: 0
-                y: 8
+                y: 0
                 width: parent.width
                 height: 88
                 radius: 14
@@ -404,15 +408,4 @@ Item {
         }
     }
 
-    // ----- slim scroll indicator -----
-    Rectangle {
-        visible: list.contentHeight > list.height + 2
-        anchors.right: parent.right
-        anchors.rightMargin: 1
-        width: 4
-        radius: 2
-        color: themePalette.track
-        height: Math.max(40, list.height * list.height / Math.max(1, list.contentHeight))
-        y: (list.height - height) * (list.contentY / Math.max(1, list.contentHeight - list.height))
-    }
 }

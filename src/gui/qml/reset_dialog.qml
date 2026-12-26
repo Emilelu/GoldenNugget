@@ -1,6 +1,7 @@
-// Restore Defaults section picker.
+// Restore Defaults section picker, shown inside the bottom card.
 // Context: resetController (titleText/messageText/sharedWarningText/pages/
 // canRestore/restoreText/cancelText), themePalette.
+// Emits: done(int) — 1 = restore, 0 = cancel, -1 = closed.
 
 import QtQuick
 import QtQuick.Controls
@@ -8,16 +9,18 @@ import QtQuick.Layouts
 
 Rectangle {
     id: root
-    color: themePalette.elevated
+    color: "transparent"
+
+    signal done(int result)
 
     Keys.onEscapePressed: (event) => {
-        resetController.cancel()
+        root.done(0)
         event.accepted = true
     }
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 24
+        anchors.margins: 16
         spacing: 16
 
         Text {
@@ -52,7 +55,12 @@ Rectangle {
             clip: true
             contentWidth: availableWidth
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+            ScrollBar.vertical: AppScrollBar {
+                parent: scroll
+                x: scroll.width - width
+                y: scroll.topPadding
+                height: scroll.availableHeight
+            }
 
             ColumnLayout {
                 width: scroll.availableWidth
@@ -126,7 +134,7 @@ Rectangle {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: resetController.cancel()
+                    onClicked: root.done(0)
                 }
             }
 
@@ -159,7 +167,7 @@ Rectangle {
                     enabled: restoreButton.enabled
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: resetController.restore()
+                    onClicked: root.done(1)
                 }
             }
         }

@@ -179,6 +179,8 @@ def _catalog_category(spec):
             return 'Research Leads'
         return next((title for title, names in INTERNAL_GROUPS.items() if name in names),
                     "Other Internal Options")
+    if spec.section == Section.SUPERVISION:
+        return "Supervision"
     if name.startswith("FloatingContentView"):
         return "Floating Views"
     if name.startswith("FocusSpecular"):
@@ -220,7 +222,7 @@ _CATEGORY_MERGES = {
 TWEAK_CATEGORY_ORDER = (
     "Glass & Appearance", "Reflections & Shadows",
     "Home Screen & Dock", "Lock Screen & Display", "Animation & Motion", "Camera & Buttons", "Apps & Multitasking", "Connections",
-    "Diagnostics", "Risky Experiments", *BOTTOM_TWEAK_CATEGORIES,
+    "Diagnostics", "Risky Experiments", "Supervision", *BOTTOM_TWEAK_CATEGORIES,
 )
 
 

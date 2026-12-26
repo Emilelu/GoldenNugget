@@ -53,6 +53,7 @@ class _StorageThread(QThread):
 
         from simpleidevice.services.afc import AfcService
         from simpleidevice.services.diagnostics import DiagnosticsService
+
         from src.devicemanagement.session import lockdown_session
 
         async def storage():
@@ -1055,14 +1056,17 @@ class IOSHomePage(QmlPage):
         self.window.bottom_navigation.navigate(index)
 
     def open_apply_classic(self):
-        self.window.show_ios_page(6)
+        self.window.apply_tweaks_clicked()
 
     def reset_tweaks(self):
         from src.gui.dialogs.reset_dialog import ResetDialog
         dialog = ResetDialog(
             device_manager=self.window.device_manager,
-            apply_reset=self.window.apply_changes)
-        dialog.exec()
+            apply_reset=self.window.apply_changes,
+            window=self.window)
+        result = dialog.exec()
+        if result == 1:
+            self.window.apply_changes(reset_pages=dialog.selected_pages)
 
     def _refresh_home_counts(self, index):
         if index == 0:

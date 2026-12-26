@@ -65,6 +65,7 @@ Rectangle {
                 contentWidth: width
                 contentHeight: body.implicitHeight
                 boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: AppScrollBar {}
 
                 ColumnLayout {
                     id: body

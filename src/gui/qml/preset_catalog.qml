@@ -152,17 +152,7 @@ Rectangle {
                     model: catalogController.rows
                     boundsBehavior: Flickable.StopAtBounds
 
-                    ScrollBar.vertical: ScrollBar {
-                        policy: ScrollBar.AsNeeded
-                        width: 10
-                        padding: 2
-                        background: Item {}
-                        contentItem: Rectangle {
-                            implicitWidth: 5
-                            radius: 2.5
-                            color: themePalette.track
-                        }
-                    }
+                    ScrollBar.vertical: AppScrollBar {}
 
                     delegate: Rectangle {
                         id: entryRow

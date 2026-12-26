@@ -12,6 +12,10 @@ class TweakID(Enum):
     SBLockScreenWallpapers = auto()
     PosterEditorKashida = auto()
 
+    # Supervision (Settings-backed tweaks: supervised switch, organization name)
+    supervised = auto()
+    organization_name = auto()
+
     # springboard
     LockScreenFootnote = auto()
     WatchOSCompatibility = auto()

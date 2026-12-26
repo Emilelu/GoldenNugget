@@ -146,8 +146,8 @@ def log_banner(logger_name: str = "GoldenNugget") -> None:
     except Exception:
         version = "unknown"
     try:
-        # simpleidevice ships as a submodule, not an installed distribution,
-        # so importlib.metadata has no entry for it: read its own attribute.
+        # simpleidevice is an installed distribution; read its own version
+        # attribute (the package also exposes __version__ via metadata).
         import simpleidevice
         sid_version = str(getattr(simpleidevice, "__version__", "unknown"))
     except Exception:

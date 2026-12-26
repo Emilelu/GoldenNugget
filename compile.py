@@ -130,10 +130,9 @@ args = [
     '--noconfirm',
     '--collect-all=pillow_heif',
     '--collect-all=PIL',
-    # The simpleidevice Python package lives in the submodule's python/ tree and
-    # is exposed at the repository root by a symlink, so PyInstaller analyses
-    # the real package. Collect every lazily-imported service as well.
-    '--paths=src/simpleidevice/python',
+    # The simpleidevice wheel bundles the native engine libraries inside the
+    # package (simpleidevice/_lib). Collect every lazily-imported service and
+    # the bundled shared libraries as well.
     '--collect-all=simpleidevice',
     # --collect-all degrades to the bare package when importing a submodule
     # raises during collection, and PyInstaller only warns. The 10.0 Windows
@@ -266,112 +265,39 @@ elif os.name == 'nt':
         print("[!] pytun_pmd3 not installed; skipping (remote tunnels use "
               "simpleidevice now).")
 
-# --- simpleidevice native engine (every platform) ---
-# The fork's shared library (and the shared libplist that hands plist handles
-# to the Python layer) is prebuilt into ./idevice by
-# tools/build_simpleidevice*.sh. It must ride in sys._MEIPASS/idevice:
-# simpleidevice/_library.py probes that path.
-#
-# Add the files one at a time instead of the whole directory. A directory added
-# with --add-data is classified as DATA, so on macOS it lands in
-# Contents/Resources (not _MEIPASS) unsigned — which fails to load on Apple
-# silicon and breaks notarization. --add-binary puts each image in
-# Contents/Frameworks (= _MEIPASS) and signs it; adding the license files
-# separately keeps PyInstaller from trying to parse them as binaries.
-_idevice_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "idevice")
-if not os.path.isdir(_idevice_dir):
-    raise SystemExit(
-        "[!] The simpleidevice engine is missing.\n"
-        "    Build it first:  tools/build_simpleidevice.sh [universal2|native]\n"
-        "    Windows:         tools/build_simpleidevice_msys2.sh (UCRT64 shell)\n"
-        "    A build without the native engine cannot talk to any device."
-    )
-for _entry in sorted(os.listdir(_idevice_dir)):
-    _path = os.path.join(_idevice_dir, _entry)
-    if os.path.isfile(_path):
-        args.append(f"--add-binary={_path}{os.pathsep}idevice")
-_idevice_licenses = os.path.join(_idevice_dir, "licenses")
-if os.path.isdir(_idevice_licenses):
-    args.append(f"--add-data={_idevice_licenses}{os.pathsep}idevice/licenses")
-
-
-# --- Build-time engine env (PyInstaller imports what it analyses) ----------
-# PyInstaller imports each package it collects or hidden-imports. The engine's
-# ctypes layer needs a loadable libimobiledevice/libplist, so point the loaders
-# at ./idevice exactly like src/__init__.py does at runtime. Without this the
-# simpleidevice submodules can fail to import during collection and be dropped
-# from the bundle with only a warning.
-def _engine_image(prefix, prefer_versioned=False):
-    matches = []
-    for _name in sorted(os.listdir(_idevice_dir)):
-        _low = _name.lower()
-        if _low.startswith(prefix) and (_low.endswith((".dll", ".dylib")) or ".so" in _low):
-            matches.append(_name)
-    if prefer_versioned:
-        # Match the SONAME name the engine's DT_NEEDED uses (libplist-2.0.so.4)
-        # so the Python side and the C side map the same libplist file.
-        _versioned = [_name for _name in matches if ".so." in _name.lower()]
-        if _versioned:
-            matches = _versioned
-    if not matches:
-        return None
-    return os.path.join(_idevice_dir, matches[0])
-
-
-_build_engine_lib = _engine_image("libimobiledevice-1.0")
-_build_engine_plist = _engine_image("libplist-2.0", prefer_versioned=True)
-if _build_engine_lib:
-    os.environ.setdefault("SIMPLEIDEVICE_LIBRARY", _build_engine_lib)
-if _build_engine_plist:
-    os.environ.setdefault("SIMPLEIDEVICE_PLIST_LIBRARY", _build_engine_plist)
-_idevice_dll_handle = None
-if os.name == "nt" and hasattr(os, "add_dll_directory"):
-    try:
-        # The engine's DLLs import each other by name; keep the handle alive.
-        _idevice_dll_handle = os.add_dll_directory(_idevice_dir)
-    except OSError:
-        pass
-
-
-# --- Prove the engine package is importable before PyInstaller sees it ------
+# --- Prove the installed engine package is importable before PyInstaller ---
 # PyInstaller resolves hidden imports and --collect-all by importing the parent
 # package first: if that import raises, every submodule is reported as "not
 # found" and the analysis quietly produces a bundle with no engine (the 10.0
 # Windows beta). Fail here with the real reason instead of a vague gate message.
-_sid_python = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                           "src", "simpleidevice", "python")
-if os.path.isdir(_sid_python):
-    if _sid_python not in sys.path:
-        sys.path.insert(0, _sid_python)
-    try:
-        import simpleidevice as _sid_pkg
-    except Exception as exc:  # noqa: BLE001 - report whatever the import raised
-        import traceback
-        traceback.print_exc()
-        raise SystemExit(
-            "[!] simpleidevice is not importable in this build environment "
-            f"({_sid_python}): {exc!r}. PyInstaller cannot collect it, so the "
-            "bundle would ship without the device engine.") from exc
-    print(f"[+] simpleidevice importable: {_sid_pkg.__file__}")
-    # A checkout that cannot create the repository-root symlink (Windows) puts
-    # something else there; name it so a shadowing copy is visible in the log.
-    _sid_shadow = os.path.join(os.path.dirname(os.path.abspath(__file__)), "simpleidevice")
-    if os.path.islink(_sid_shadow):
-        _shadow_kind = "symlink -> " + os.readlink(_sid_shadow)
-    elif os.path.isdir(_sid_shadow):
-        _shadow_kind = "directory (shadow copy)"
-    elif os.path.exists(_sid_shadow):
-        _shadow_kind = "plain file"
-    else:
-        _shadow_kind = "absent"
-    print(f"[i] repository-root simpleidevice entry: {_shadow_kind}")
-    # --collect-all can only work when the submodules are enumerable here.
-    import pkgutil
-    _sid_subs = sorted(m.name for m in pkgutil.iter_modules(_sid_pkg.__path__))
-    print(f"[i] pkgutil sees {len(_sid_subs)} submodules under "
-          f"{_sid_pkg.__path__[0]}: {', '.join(_sid_subs[:6]) or 'none'}")
-else:
-    print(f"[!] simpleidevice python tree not found: {_sid_python}")
+try:
+    import simpleidevice as _sid_pkg
+    from simpleidevice._library import library as _sid_library
+except Exception as exc:  # noqa: BLE001 - report whatever the import raised
+    import traceback
+    traceback.print_exc()
+    raise SystemExit(
+        "[!] simpleidevice is not importable in this build environment "
+        f"({exc!r}). Install requirements.txt; PyInstaller cannot collect it, "
+        "so the bundle would ship without the device engine.") from exc
+print(f"[+] simpleidevice importable: {_sid_pkg.__file__}")
+try:
+    _sid_library()
+except Exception as exc:  # noqa: BLE001 - report whatever the loader raised
+    raise SystemExit(
+        "[!] the simpleidevice wheel cannot load its bundled native engine: "
+        f"{exc}") from exc
+
+# On Linux auditwheel ships the engine's non-whitelisted dependencies in a
+# sibling ``simpleidevice.libs`` directory, and the engine's RPATH points at
+# ``$ORIGIN/../../simpleidevice.libs``. PyInstaller's --collect-all only walks
+# the package directory, so add that directory explicitly at the same relative
+# location (the frozen tree keeps simpleidevice/_lib/... next to it).
+_sid_package_dir = os.path.dirname(os.path.abspath(_sid_pkg.__file__))
+_sid_auditwheel_libs = os.path.join(os.path.dirname(_sid_package_dir), "simpleidevice.libs")
+if os.path.isdir(_sid_auditwheel_libs):
+    args.append('--add-binary=' + os.pathsep.join((os.path.join(_sid_auditwheel_libs, '*'), 'simpleidevice.libs')))
+    print(f"[+] Bundling auditwheel libraries from {_sid_auditwheel_libs}")
 
 
 # --- src/gui/liquid: materialise the submodule symlink for analysis --------# src/gui/liquid is a symlink into the awesomeui submodule. A checkout without
@@ -411,35 +337,9 @@ if not os.path.isdir(_liquid_link) and os.path.isdir(_liquid_real):
     _liquid_copied = True
     print(f"[+] Materialised src/gui/liquid from {_liquid_real} for the build")
 
-# --- Keep the repository-root simpleidevice entry out of the analysis ------
-# The checkout carries `simpleidevice` at the repository root as a symlink to
-# the submodule's python tree (a junction, or a plain file where symlinks are
-# unavailable). PyInstaller searches the script's directory first, so the
-# package was analysed through that entry and, on the Windows runner, none of
-# its submodules could be resolved: every hidden import and --collect-all
-# collection came back empty, and the bundle shipped without the engine.
-# --paths already exposes the real tree, so move the shadow aside and restore
-# it once the build is done.
-_sid_shadow = os.path.join(_repo_root, "simpleidevice")
-_sid_shadow_backup = _sid_shadow + ".build-shadow"
-_sid_shadow_moved = False
-if os.path.lexists(_sid_shadow) and os.path.isdir(_sid_python):
-    try:
-        os.replace(_sid_shadow, _sid_shadow_backup)
-        _sid_shadow_moved = True
-        print("[+] Moved the repository-root simpleidevice entry aside for the build")
-    except OSError as exc:
-        print(f"[!] could not move {_sid_shadow} aside: {exc}")
-
 try:
     PyInstaller.__main__.run(args)
 finally:
-    if _sid_shadow_moved:
-        try:
-            os.replace(_sid_shadow_backup, _sid_shadow)
-            print("[+] Restored the repository-root simpleidevice entry")
-        except OSError as exc:
-            print(f"[!] could not restore {_sid_shadow}: {exc}")
     if _liquid_copied:
         shutil.rmtree(_liquid_link, ignore_errors=True)
         if _liquid_saved is not None:
@@ -452,43 +352,76 @@ finally:
                 pass
         print("[+] Restored the src/gui/liquid checkout entry")
 
-# The loaders look in sys._MEIPASS/idevice, which is Contents/Frameworks/idevice
-# inside a macOS .app and _internal/idevice in a onedir bundle elsewhere.
-_engine_candidates = [
-    os.path.join("dist", "GoldenNugget.app", "Contents", "Frameworks", "idevice"),
-    os.path.join("dist", "GoldenNugget", "_internal", "idevice"),
-    os.path.join("dist", "GoldenNugget", "idevice"),
+# The wheel ships its native engine inside the package (simpleidevice/_lib).
+# Require the actual engine image in the built bundle so a missing library can
+# never produce a release that launches but fails on the first device call.
+_bundle_roots = [
+    os.path.join("dist", "GoldenNugget.app"),
+    os.path.join("dist", "GoldenNugget"),
 ]
-_engine_landed = next((p for p in _engine_candidates if os.path.isdir(p)), None)
-# The directory alone proves nothing (the licenses land there too): require the
-# actual engine image so a bundle missing its shared library cannot ship.
 _engine_lib = None
-if _engine_landed:
-    _engine_lib = next(
-        (
-            os.path.join(_engine_landed, name)
-            for name in os.listdir(_engine_landed)
-            if name.startswith("libimobiledevice-1.0")
-        ),
-        None,
-    )
+for _root in _bundle_roots:
+    if not os.path.isdir(_root):
+        continue
+    for _dirpath, _dirnames, _filenames in os.walk(_root):
+        for _filename in _filenames:
+            if _filename.startswith("libimobiledevice-1.0"):
+                _engine_lib = os.path.join(_dirpath, _filename)
+                break
+        if _engine_lib:
+            break
+    if _engine_lib:
+        break
 if not _engine_lib:
     raise SystemExit(
-        "[!] the simpleidevice engine was not found in the built bundle "
-        "(checked: " + ", ".join(_engine_candidates) + "); the release would "
-        "launch but fail on the first device operation."
+        "[!] the simpleidevice native engine was not found in the built bundle "
+        "(expected libimobiledevice-1.0* under simpleidevice/_lib); the release "
+        "would launch but fail on the first device operation."
     )
 print(f"[+] Verified simpleidevice engine in bundle: {_engine_lib}")
 
+# The HTTPS client needs the Mozilla CA bundle shipped in the wheel
+# (simpleidevice/etc/ssl/certs/ca-bundle.crt); without it libcurl falls back
+# to build-machine CA paths that do not exist on user machines.
+_sid_ca_bundle = None
+for _root in _bundle_roots:
+    if not os.path.isdir(_root):
+        continue
+    for _dirpath, _dirnames, _filenames in os.walk(_root):
+        if "ca-bundle.crt" in _filenames and os.path.basename(_dirpath) == "certs":
+            _candidate_ca = os.path.join(_dirpath, "ca-bundle.crt")
+            if os.path.getsize(_candidate_ca) > 0:
+                _sid_ca_bundle = _candidate_ca
+                break
+        if _sid_ca_bundle:
+            break
+    if _sid_ca_bundle:
+        break
+if not _sid_ca_bundle:
+    raise SystemExit(
+        "[!] the simpleidevice CA bundle (etc/ssl/certs/ca-bundle.crt) was "
+        "not found in the built bundle; HTTPS requests (Apple ID/anisette) "
+        "would fail on machines without the build box's CA paths."
+    )
+print(f"[+] Verified simpleidevice CA bundle in bundle: {_sid_ca_bundle}")
 
-if platform == "win32":
-    # MSYS2 libcurl resolves its CA file relative to the DLL in idevice/.
-    # The certifi copy used by Python requests is outside that search path.
-    import certifi
-
-    _ca_dir = os.path.join(os.path.dirname(_engine_lib), "..", "etc", "ssl", "certs")
-    os.makedirs(_ca_dir, exist_ok=True)
-    shutil.copyfile(certifi.where(), os.path.join(_ca_dir, "ca-bundle.crt"))
+if os.path.isdir(_sid_auditwheel_libs):
+    _sid_bundled_auditwheel = None
+    for _root in _bundle_roots:
+        if not os.path.isdir(_root):
+            continue
+        for _dirpath, _dirnames, _filenames in os.walk(_root):
+            if os.path.basename(_dirpath) == "simpleidevice.libs" and _filenames:
+                _sid_bundled_auditwheel = _dirpath
+                break
+        if _sid_bundled_auditwheel:
+            break
+    if not _sid_bundled_auditwheel:
+        raise SystemExit(
+            "[!] simpleidevice.libs (the wheel's auditwheel dependency "
+            "directory) was not bundled; the Linux engine would fail to load."
+        )
+    print(f"[+] Verified simpleidevice.libs in bundle: {_sid_bundled_auditwheel}")
 
 
 # --- Verify the frozen app carries the modules it imports at startup -------
@@ -541,8 +474,8 @@ if _missing_modules:
     raise SystemExit(
         "[!] the frozen bundle is missing modules the app imports at startup: "
         + ", ".join(_missing_modules)
-        + "\n    Check the PyInstaller analysis warnings; a source tree without the "
-          "awesomeui/simpleidevice submodules cannot produce a usable bundle."
+        + "\n    Check the PyInstaller analysis warnings; the installed "
+          "simpleidevice package and awesomeui submodule must be present."
     )
 print(f"[+] Verified startup modules in the bundled PYZ: "
       f"{', '.join(_REQUIRED_BUNDLED_MODULES)}")

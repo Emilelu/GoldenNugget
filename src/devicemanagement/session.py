@@ -16,17 +16,6 @@ import asyncio
 from contextlib import asynccontextmanager
 from typing import Any, Dict, Optional
 
-try:
-    from simpleidevice.lockdown import create_using_usbmux as _create_using_usbmux
-except ImportError:
-    import os
-    import sys
-    _root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-    _sid = os.path.join(_root, "src", "simpleidevice", "python")
-    if _sid not in sys.path:
-        sys.path.insert(0, _sid)
-    from simpleidevice.lockdown import create_using_usbmux as _create_using_usbmux
-
 from simpleidevice.device import Device as _NativeDevice
 from simpleidevice.exceptions import (
     ConnectionTerminatedError,
@@ -37,6 +26,7 @@ from simpleidevice.exceptions import (
     PasswordRequiredError,
     UserDeniedPairingError,
 )
+from simpleidevice.lockdown import create_using_usbmux as _create_using_usbmux
 
 #: Lockdown keys GoldenNugget reads through ``LockdownClient.all_values``.
 _ALL_VALUES_KEYS = (

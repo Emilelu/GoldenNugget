@@ -15,8 +15,8 @@ Item {
         id: list
         objectName: "templateList"
         anchors.fill: parent
-        anchors.leftMargin: 12
-        anchors.rightMargin: 12
+        anchors.leftMargin: 16
+        anchors.rightMargin: 16
         anchors.topMargin: 16
         clip: true
         model: templateModel
@@ -24,19 +24,7 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         cacheBuffer: 800
 
-        ScrollBar.vertical: ScrollBar {
-            id: verticalBar
-            policy: ScrollBar.AsNeeded
-            width: 10
-            padding: 2
-            background: Item {}
-            contentItem: Rectangle {
-                implicitWidth: 5
-                radius: 2.5
-                color: themePalette.track
-                opacity: verticalBar.pressed ? 1.0 : 0.7
-            }
-        }
+        ScrollBar.vertical: AppScrollBar {}
 
         footer: Item {
             width: list.width
@@ -86,8 +74,8 @@ Item {
                 id: importButton
                 objectName: "templateImport"
                 visible: rowType === 0
-                x: 4
-                width: parent.width - 8
+                x: 0
+                width: parent.width
                 height: 46
                 radius: 14
                 color: themePalette.accent
@@ -111,8 +99,8 @@ Item {
                 id: builderCard
                 objectName: "templateBuilder"
                 visible: rowType === 1
-                x: 4
-                width: parent.width - 8
+                x: 0
+                width: parent.width
                 height: 88
                 radius: 14
                 color: themePalette.card
@@ -177,8 +165,8 @@ Item {
                 id: templateHeader
                 objectName: "templateHeader"
                 visible: rowType === 2
-                x: 4
-                width: parent.width - 8
+                x: 0
+                width: parent.width
                 height: headerColumn.implicitHeight + 24
                 radius: 14
                 color: themePalette.card
@@ -288,8 +276,8 @@ Item {
             Item {
                 id: previewBlock
                 visible: rowType === 3
-                x: 4
-                width: parent.width - 8
+                x: 0
+                width: parent.width
                 height: rowImages.length > 0 ? 250 : 0
 
                 Row {
@@ -332,8 +320,8 @@ Item {
             Text {
                 id: bannerText
                 visible: rowType === 4
-                x: 4
-                width: parent.width - 8
+                x: 0
+                width: parent.width
                 text: rowTitle
                 color: themePalette.accent
                 font.pixelSize: 13
@@ -346,8 +334,8 @@ Item {
             Text {
                 id: noteText
                 visible: rowType === 5
-                x: 4
-                width: parent.width - 8
+                x: 0
+                width: parent.width
                 text: rowTitle
                 color: themePalette.muted
                 font.pixelSize: 12
@@ -362,7 +350,6 @@ Item {
                 height: 40
                 Text {
                     anchors.left: parent.left
-                    anchors.leftMargin: 4
                     anchors.verticalCenter: parent.verticalCenter
                     text: rowTitle
                     color: themePalette.muted
@@ -398,8 +385,8 @@ Item {
             Rectangle {
                 id: card
                 visible: rowType >= 6 && rowType <= 14 && rowType !== 13
-                x: 4 + rowIndent
-                width: parent.width - 8 - rowIndent
+                x: rowIndent
+                width: parent.width - rowIndent
                 height: cardColumn.implicitHeight + 22
                 radius: 14
                 color: themePalette.card
