@@ -21,8 +21,6 @@ migrated. Nothing here deletes anything: the move is driven by the GUI
 migration window.
 """
 
-from __future__ import annotations
-
 import os
 import sys
 from pathlib import Path

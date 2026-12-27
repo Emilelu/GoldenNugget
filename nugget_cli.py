@@ -6,8 +6,17 @@ a thin executable shim so PyInstaller and ``python nugget_cli.py ...`` keep
 working unchanged. See ``src/cli/main.py`` for the dispatcher.
 """
 
+import sys
+
+if sys.version_info < (3, 15):
+    raise SystemExit("GoldenNugget requires Python 3.15 or newer")
+
 from src.cli import main
 
 if __name__ == "__main__":
-    import sys
+    # Frozen builds always open a console (see src/utils/console_bootstrap).
+    from src.utils.console_bootstrap import ensure_console
+
+    if ensure_console():
+        sys.exit(0)
     sys.exit(main())

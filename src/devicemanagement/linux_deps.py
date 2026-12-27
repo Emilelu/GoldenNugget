@@ -12,8 +12,6 @@ password dialog, so the app never sees the password. Only when polkit is
 unavailable does the caller fall back to ``sudo -S`` with a password it asked
 for itself; :func:`privileged_command` builds both forms.
 """
-from __future__ import annotations
-
 import os
 import shutil
 import subprocess

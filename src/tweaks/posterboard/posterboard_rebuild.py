@@ -20,8 +20,6 @@ Flow (all reuse the proven apply pipeline):
 The pure planning half (``find_collections_configs`` / ``plan_rebuild`` /
 ``build_restore_files``) has no device imports.
 """
-from __future__ import annotations
-
 import asyncio
 import logging
 import os

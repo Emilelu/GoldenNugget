@@ -8,8 +8,6 @@ app data folder. The view is ``src/gui/qml/passcode_downloader.qml`` embedded
 in the shared bottom card.
 """
 
-from __future__ import annotations
-
 import collections
 import hashlib
 import os

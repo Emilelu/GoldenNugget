@@ -9,8 +9,6 @@ Python in ``src/gui/ios/posterboard.py``.
 """
 
 
-from __future__ import annotations
-
 import os
 import urllib.parse
 

@@ -31,7 +31,7 @@ Design rules:
   the Media tree and would duplicate content.
 """
 
-# PEP 810: defer operation-only dependencies on Python 3.15+; eager on older Python.
+# PEP 810: defer operation-only dependencies (Python 3.15+).
 __lazy_modules__ = (
     "simpleidevice.services.afc",
 )
@@ -52,6 +52,7 @@ from simpleidevice.errors import (
     SID_E_UNKNOWN,
 )
 from simpleidevice.services.afc import MAXIMUM_READ_SIZE, async_afc_service
+
 from src.controllers.archive_safety import safe_member
 from src.devicemanagement.progress_status import OperationStatus
 from src.devicemanagement.session import lockdown_session
@@ -73,16 +74,6 @@ from .media_store import (
     media_store_belongs_to,
     recovery_media_dir,
 )
-
-
-def afc_media_enabled(pref_enabled: bool = True) -> bool:
-    """Whether the AFC media channel is active for a given apply.
-
-    The environment ``GOLDENNUGGET_NO_AFC_MEDIA=1`` kill switch always wins —
-    it force-disables the channel the way ``GOLDENNUGGET_NO_BACKUP_CACHE``
-    force-disables the backup cache.
-    """
-    return pref_enabled and os.environ.get("GOLDENNUGGET_NO_AFC_MEDIA") != "1"
 
 
 def _is_afc_link(stat: dict) -> bool:

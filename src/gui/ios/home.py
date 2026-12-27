@@ -23,7 +23,7 @@ from PySide6.QtCore import (
 from PySide6.QtQuick import QQuickItem
 from PySide6.QtWidgets import QApplication
 
-from awesomeui.liquid.controls import PAGE_BOTTOM_INSET
+from src.gui.liquid.controls import PAGE_BOTTOM_INSET
 from src.devicemanagement.constants import normalize_udid
 from src.devicemanagement.device_capabilities import device_os_name
 from src.devicemanagement.passcode_support import current_passcode_theme_reason
@@ -485,7 +485,6 @@ class IOSHomePage(QmlPage):
         self._c = ColorThemeManager.instance().colors
         self._progress_busy = False
         self._update_available = None
-        self._support_dialog = None
         self._storage_thread = None
         self._storage_workers = {}
         self._device_info_cache = {}
@@ -493,7 +492,6 @@ class IOSHomePage(QmlPage):
         self._device_entries = []
         self._device_index = 0
         self._catalog_badge_pending = False
-        self._preset_subtitle = ""
 
         super().__init__(
             window.ios_pages.qml_engine(), "home.qml", parent=parent)
@@ -513,12 +511,8 @@ class IOSHomePage(QmlPage):
         self.item.applyClicked.connect(self.apply_btn.clicked.emit)
         self.item.restoreClicked.connect(self.restore_btn.clicked.emit)
         self.item.operationStatusClicked.connect(self.open_apply_classic)
-        self.item.statusLinkActivated.connect(self._show_device_support)
         self.apply_btn.clicked.connect(self.open_apply_classic)
 
-        self.status_lbl = _TextHandle(self, "statusText", "statusVisible")
-        self.device_connection = _TextHandle(
-            self, "deviceConnectionText", "deviceConnectionVisible")
         self.connection_notice = _TextHandle(
             self, "connectionText", "connectionVisible")
 
@@ -598,7 +592,6 @@ class IOSHomePage(QmlPage):
 
         self.window.ios_pages.currentChanged.connect(self._refresh_home_counts)
         self._retheme()
-        self.update_status()
         self.update_device_info()
         self.refresh_preset_widget()
         QTimer.singleShot(0, self.refresh_catalog_badge)
@@ -670,23 +663,7 @@ class IOSHomePage(QmlPage):
         self._c = ColorThemeManager.instance().colors
         self.apply_theme()
         self.cards_grid._retheme()
-        self.update_status()
         self.update_passcode_support()
-
-    def _show_device_support(self, _link=None):
-        if not self.window.device_manager.get_current_device_udid():
-            return
-        from src.gui.dialogs.device_support import DeviceSupportDialog
-        previous = getattr(self, '_support_dialog', None)
-        if previous is not None:
-            previous.raise_()
-            previous.activateWindow()
-            return
-        dialog = DeviceSupportDialog(self.window.device_manager, self.window)
-        dialog.setAttribute(Qt.WA_DeleteOnClose)
-        self._support_dialog = dialog
-        dialog.finished.connect(lambda: setattr(self, '_support_dialog', None))
-        dialog.show()
 
     def _show_update_info(self):
         from src.gui.dialogs.update_dialog import UpdateDialog
@@ -700,35 +677,6 @@ class IOSHomePage(QmlPage):
         self.item.setProperty(
             "updateText",
             self.tr("Outdated version") if available else self.tr("Up to date!"))
-        self.update_status()
-
-    def update_status(self):
-        c = self._c
-        try:
-            if self.window.device_manager.get_current_device_udid():
-                if not self.window.device_manager.get_current_device_is_supported_by_fork():
-                    status_text = QCoreApplication.translate(
-                        "QCoreApplication", "Not Supported.")
-                    color = c.error
-                else:
-                    status_text = QCoreApplication.translate("QCoreApplication", "Supported!")
-                    color = c.success
-            else:
-                status_text = ""
-                color = c.text_primary
-        except AttributeError:
-            status_text = ""
-            color = c.text_primary
-        if status_text:
-            self.status_lbl.setText(
-                f"<a href='support' style='color:{color}; text-decoration:none;'>"
-                f"{status_text}  ⓘ</a>")
-            self.status_lbl.setToolTip(QCoreApplication.translate(
-                "Nugget", "View device compatibility and safety restrictions."))
-        else:
-            self.status_lbl.setText("")
-            self.status_lbl.setToolTip("")
-        self.status_lbl.setVisible(bool(status_text))
 
     def update_passcode_support(self):
         reason = current_passcode_theme_reason(self.window.device_manager)
@@ -771,7 +719,6 @@ class IOSHomePage(QmlPage):
         else:
             subtitle = QCoreApplication.translate("Nugget", "Manage presets")
         self._preset_subtitle = subtitle
-        self.item.setProperty("presetSubtitle", subtitle)
 
     # ---------- process status ----------
 
@@ -884,8 +831,6 @@ class IOSHomePage(QmlPage):
 
     @Slot()
     def on_device_changed(self, index):
-        if getattr(self, '_support_dialog', None) is not None:
-            self._support_dialog.close()
         if not (0 <= int(index) < len(self._device_entries)):
             return
         entry = self._device_entries[int(index)]
@@ -910,8 +855,6 @@ class IOSHomePage(QmlPage):
         connected = bool(udid)
         self._picker_preview.set_device(udid, manager.get_current_device_model())
         self._device_preview.set_device(udid, manager.get_current_device_model())
-        if getattr(self, '_support_dialog', None) is not None:
-            self._support_dialog.close()
         software_text = ""
         try:
             ver = manager.get_current_device_version()
@@ -927,18 +870,6 @@ class IOSHomePage(QmlPage):
             pass
         self._device_name_text = manager.get_current_device_name() if connected else ""
         self._device_software_text = software_text if connected else ""
-        self.item.setProperty("deviceNameText", self._device_name_text)
-        self.item.setProperty("deviceSoftwareText", self._device_software_text)
-        device = next((item for item in manager.devices
-                       if item.udid == manager.get_current_device_udid()), None)
-        connection = self.tr("Connected via USB") if connected else ""
-        developer_mode = getattr(device, "developer_mode", None)
-        if isinstance(developer_mode, bool):
-            connection += " · " + (
-                self.tr("Developer Mode: On") if developer_mode
-                else self.tr("Developer Mode: Off"))
-        self.item.setProperty("deviceConnectionText", connection)
-        self.item.setProperty("deviceConnectionVisible", connected)
         self.update_passcode_support()
         self.device_details.setVisible(bool(udid))
         self.device_details.update_info()
@@ -951,16 +882,6 @@ class IOSHomePage(QmlPage):
 
     def device_software_text(self):
         return getattr(self, "_device_software_text", "")
-
-    def scroll_by(self, dy):
-        """Scroll the home page by ``dy`` pixels (used by the restore sheet)."""
-        flick = self._slot("homeFlickable")
-        if flick is None:
-            return
-        value = float(flick.property("contentY") or 0)
-        maximum = max(0.0, float(flick.property("contentHeight") or 0)
-                      - float(flick.height()))
-        flick.setProperty("contentY", min(maximum, max(0.0, value + float(dy))))
 
     def _refresh_storage(self):
         udid = self.window.device_manager.get_current_device_udid()

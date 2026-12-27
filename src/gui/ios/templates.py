@@ -8,8 +8,6 @@ community tweak state. The QML controller in
 """
 
 
-from __future__ import annotations
-
 from PySide6.QtCore import Property, QCoreApplication, QObject, QUrl, Signal, Slot
 from PySide6.QtGui import QColor, QDesktopServices
 from PySide6.QtWidgets import (

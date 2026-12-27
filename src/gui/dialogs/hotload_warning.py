@@ -4,8 +4,6 @@ The rule matching itself lives in ``src.controllers.hotload`` (backend); only
 the confirmation dialog is Qt.
 """
 
-from __future__ import annotations
-
 from PySide6.QtCore import QCoreApplication
 from PySide6.QtWidgets import QMessageBox
 

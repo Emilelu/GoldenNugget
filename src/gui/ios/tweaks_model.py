@@ -9,8 +9,6 @@ The row objects are shared with :class:`QmlTweaksContent`, which owns the
 behavior (saving the switch, dialogs, favorites) and updates the row here.
 """
 
-from __future__ import annotations
-
 from PySide6.QtCore import (
     Property,
     QAbstractListModel,

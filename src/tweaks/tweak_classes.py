@@ -367,6 +367,21 @@ class GlassLegibilityTweak(BasicPlistTweak):
         other_tweaks.setdefault(self.file_location, {})[self.key] = int(self.value)
         return other_tweaks
 
+class UIKitAnimationScaleTweak(BasicPlistTweak):
+    def __init__(self):
+        super().__init__(FileLocation.uikit, "UIAnimationDragCoefficient", value=1.0)
+
+    def apply_tweak(self, other_tweaks: dict) -> dict:
+        if not self.enabled:
+            return other_tweaks
+        if type(self.value) not in (int, float) or not 0.1 <= self.value <= 3.0:
+            raise ValueError("Animation duration scale must be between 0.1 and 3.")
+        for location in (self.file_location, FileLocation.uikitPreferencesHomeDomain):
+            other_tweaks.setdefault(location, {})[self.key] = float(self.value)
+        flags = other_tweaks.setdefault(FileLocation.featureflags, {})
+        flags.setdefault("UIKit", {}).setdefault("UIPreferences", {})["Enabled"] = True
+        return other_tweaks
+
 class HandoffPreferenceTweak(TriStateBooleanPlistTweak):
 
     def __init__(self):

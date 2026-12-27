@@ -40,8 +40,6 @@ scanned directly.
 This module is Qt-free; the GUI downloaders do the network I/O.
 """
 
-from __future__ import annotations
-
 import hashlib
 import json
 import os

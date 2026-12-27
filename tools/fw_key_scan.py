@@ -25,8 +25,6 @@ Patterns cover the families the tweak registry uses:
 Usage
     python tools/fw_key_scan.py <cache> [more caches...] --out out.txt
 """
-from __future__ import annotations
-
 import argparse
 import os
 import re

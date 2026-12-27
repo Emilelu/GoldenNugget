@@ -343,19 +343,6 @@ STYLES = {
         QPushButton:hover {{ color: {accent_hover}; }}
     """,
 
-    "settings_row": """
-        QPushButton {{
-            background-color: {bg_secondary};
-            border-radius: 14px;
-            color: {text_primary};
-            font-size: 15px;
-            text-align: left;
-            padding: 14px 16px;
-            border: none;
-        }}
-        QPushButton:hover {{ background-color: {surface_hover}; }}
-    """,
-
     "value_row": """
         QPushButton#iosValueRow {{ background: transparent; border: none; padding: 0px; }}
         QLabel#valueRowTitle {{ color: {text_primary}; font-size: 15px; background: transparent; }}
@@ -464,25 +451,6 @@ STYLES = {
         QWidget#restoreStep {{ background: {bg_tertiary}; border: 1px solid {border}; border-radius: 12px; }}
         QWidget#restoreStep[state="active"] {{ border-color: {accent}; }}
         QLabel#restoreStepTitle {{ color: {text_secondary}; font-size: 12px; background: transparent; }}
-    """,
-
-    "device_support_dialog": """
-        QDialog {{ background: {bg_primary}; }}
-        QScrollArea#compatScroll, QWidget#compatContent {{ background: transparent; border: none; }}
-        QLabel#compatTitle {{ color: {text_primary}; font-size: 22px; font-weight: 600; }}
-        QLabel#compatDevice {{ color: {text_primary}; font-size: 17px; font-weight: 600; }}
-        QLabel#compatBody {{ color: {text_primary}; font-size: 14px; }}
-        QLabel#compatMuted {{ color: {text_secondary}; font-size: 13px; }}
-        QLabel#compatSection {{ color: {text_primary}; font-size: 15px; font-weight: 600; }}
-        QLabel#compatCount {{ color: {text_primary}; font-size: 23px; font-weight: 600; }}
-        QLabel#compatWarning {{ color: {warning}; font-size: 13px; }}
-        QLabel#compatBadge {{
-            background: {bg_tertiary}; color: {success};
-            border: 1px solid {border}; border-radius: 10px;
-            padding: 6px 10px; font-size: 12px; font-weight: 600;
-        }}
-        QLabel#compatBadge[supportState="limited"] {{ color: {warning}; }}
-        QLabel#compatBadge[supportState="unsupported"] {{ color: {error}; }}
     """,
 
     "summary_dialog": """

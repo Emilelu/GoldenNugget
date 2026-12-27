@@ -2,9 +2,19 @@
 
 from PySide6.QtCore import Property, QCoreApplication, QObject, Signal, Slot
 
+from src.gui.ios.feature_icons import FEATURE_ICONS
 from src.gui.pages.pages_list import Page, get_resettable_pages
 from src.gui.qml_support import QmlPage
 from src.gui.theme.theme_manager import connect_visible_theme
+
+_PAGE_ICONS = {
+    Page.Daemons: FEATURE_ICONS['Daemons'],
+    Page.StatusBar: FEATURE_ICONS['Status Bar'],
+    Page.Springboard: FEATURE_ICONS['Tweaks'],
+    Page.LiquidGlass: FEATURE_ICONS['Icon Themes'],
+    Page.InternalOptions: FEATURE_ICONS['Community Catalog'],
+    Page.Templates: FEATURE_ICONS['Templates'],
+}
 
 
 def _tr(text: str) -> str:
@@ -17,33 +27,19 @@ class _ResetController(QObject):
     def __init__(self, dialog, pages: list[Page], parent=None):
         super().__init__(parent)
         self._dialog = dialog
-        self._pages = list(pages)
+        # Daemons first, matching the old sheet's ordering.
+        self._pages = sorted(pages, key=lambda page: page != Page.Daemons)
         self._names = []
         for page in self._pages:
             name = ("Community Tweaks" if page == Page.Templates
                     else page.getPageName())
             self._names.append(_tr(name))
-        self._title = _tr('Restore Defaults')
-        self._message = _tr(
-            'Select the sections whose original values you want to restore. '
-            'Turning off a tweak only excludes it from the next apply.')
-        self._shared_warning = _tr(
-            'Some sections share preference files. Restoring one may also reset '
-            'tweaks in another section.')
         self._restore_text = _tr('Restore Defaults')
         self._cancel_text = _tr('Cancel')
-
-    @Property(str, notify=changed)
-    def titleText(self) -> str:
-        return self._title
-
-    @Property(str, notify=changed)
-    def messageText(self) -> str:
-        return self._message
-
-    @Property(str, notify=changed)
-    def sharedWarningText(self) -> str:
-        return self._shared_warning
+        self._select_all_text = _tr('Select all sections')
+        self._warning_text = _tr(
+            "Don't unplug your phone during restore. Keep it connected, "
+            "unlocked and awake.")
 
     @Property(str, notify=changed)
     def restoreText(self) -> str:
@@ -52,6 +48,22 @@ class _ResetController(QObject):
     @Property(str, notify=changed)
     def cancelText(self) -> str:
         return self._cancel_text
+
+    @Property(str, notify=changed)
+    def selectAllText(self) -> str:
+        return self._select_all_text
+
+    @Property(str, notify=changed)
+    def warningText(self) -> str:
+        return self._warning_text
+
+    @Property(str, notify=changed)
+    def summaryText(self) -> str:
+        count = len(self._dialog.selected_pages)
+        if not count:
+            return _tr('Choose at least one section to continue.')
+        noun = 'section' if count == 1 else 'sections'
+        return _tr('{0} {1} selected').format(count, _tr(noun))
 
     @Property("QVariantList", notify=changed)
     def pages(self) -> list:
@@ -62,7 +74,8 @@ class _ResetController(QObject):
             rows.append({
                 "index": index,
                 "name": name,
-                "label": ('✓  ' if is_selected else '') + name,
+                "label": name,
+                "icon": _PAGE_ICONS.get(page, FEATURE_ICONS['Tweaks']),
                 "selected": is_selected,
             })
         return rows
@@ -70,6 +83,18 @@ class _ResetController(QObject):
     @Property(bool, notify=changed)
     def canRestore(self) -> bool:
         return bool(self._dialog.selected_pages)
+
+    @Property(bool, notify=changed)
+    def allSelected(self) -> bool:
+        return bool(self._pages) and len(self._dialog.selected_pages) == len(self._pages)
+
+    @Slot()
+    def toggleAll(self) -> None:
+        if self.allSelected:
+            self._dialog.selected_pages.clear()
+        else:
+            self._dialog.selected_pages[:] = list(self._pages)
+        self.notify()
 
     def notify(self) -> None:
         self.changed.emit()
@@ -193,10 +218,10 @@ class ResetDialog:
             {"resetController": self._controller},
             parent=self.window,
         )
-        self._controller.setParent(self)
+        self._controller.setParent(self._page)
         self.buttonBox = _ResetButtonBoxProxy(self)
         self._retheme()
-        connect_visible_theme(self)
+        connect_visible_theme(self._page)
 
     def _retheme(self):
         self._page.apply_theme()

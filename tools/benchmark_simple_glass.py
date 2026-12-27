@@ -33,7 +33,7 @@ from PySide6.QtCore import QEvent, QPointF, Qt, QVariantAnimation
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QApplication, QWidget
 
-from awesomeui.liquid import controls
+from src.gui.liquid import controls
 
 APP = QApplication.instance() or QApplication([])
 warnings.filterwarnings('ignore', message='.*QMouseEvent.*')

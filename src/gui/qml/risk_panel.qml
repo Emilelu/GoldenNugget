@@ -6,6 +6,7 @@ import QtQuick.Layouts
 
 Rectangle {
     id: root
+    implicitHeight: riskRows.implicitHeight + 20
     color: themePalette.card
     radius: 10
     border.width: 1
@@ -21,6 +22,7 @@ Rectangle {
     }
 
     ColumnLayout {
+        id: riskRows
         anchors.fill: parent
         anchors.leftMargin: 18
         anchors.rightMargin: 14

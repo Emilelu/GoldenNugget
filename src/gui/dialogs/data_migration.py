@@ -13,8 +13,6 @@ Backup can open the window again later.
 """
 
 
-from __future__ import annotations
-
 import logging
 import os
 import sys
@@ -38,7 +36,7 @@ try:  # the artwork lives in the compiled resource bundle
 except Exception:  # pragma: no cover - icons are cosmetic
     pass
 
-from src.gui.qml_support import QmlWindow, QmlIcons
+from src.gui.qml_support import QmlIcons, QmlWindow
 from src.gui.theme.theme_manager import connect_visible_theme
 from src.utils.thread_affinity import pin_backend_thread
 from src.utils.user_data_migration import (

@@ -1,4 +1,4 @@
-# PEP 810: defer operation-only dependencies on Python 3.15+; eager on older Python.
+# PEP 810: defer operation-only dependencies (Python 3.15+).
 __lazy_modules__ = (
     "sqlite3",
 )

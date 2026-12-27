@@ -8,8 +8,6 @@ images into ``CADocument.assets`` (keyed by file name, exactly like the TSX
 asset cache).
 """
 
-from __future__ import annotations
-
 import binascii
 import re
 import zipfile

@@ -68,16 +68,14 @@ def add_parser(subp):
     p.add_argument("name")
     p.set_defaults(func=_run_delete)
 
-    p = sub.add_parser("export", help="Export a preset in YAML, merged or legacy JSON form")
+    p = sub.add_parser("export", help="Export a preset in YAML or merged form")
     p.add_argument("name")
     p.add_argument("--out", default=None,
                    help="output path (default: <name>.gnmpreset)")
-    p.add_argument("--format", choices=(*preset_files.FORMATS, preset_files.FORMAT_BUNDLE),
+    p.add_argument("--format", choices=preset_files.FORMATS,
                    default=preset_files.FORMAT_MERGED,
-                   help="merged (.gnmpreset), v3 (.yaml), v2 (.json) or bundle (.gnpreset)")
+                   help="merged (.gnmpreset) or v3 (.yaml)")
     p.add_argument("--include", default="", help="comma-separated TweakID names")
-    p.add_argument('--portable', action='store_true',
-                   help='write the legacy .gnpreset bundle instead')
     p.set_defaults(func=_run_export)
 
     p = sub.add_parser("import", help="Import a YAML, merged or legacy JSON preset")
@@ -174,17 +172,14 @@ def _run_delete(args):
 
 def _run_export(args):
     pm = _pm()
-    portable = getattr(args, 'portable', False)
-    fmt = preset_files.FORMAT_BUNDLE if portable else getattr(
-        args, 'format', preset_files.FORMAT_MERGED)
+    fmt = getattr(args, 'format', preset_files.FORMAT_MERGED)
     out = args.out or f"{args.name}.{preset_files.default_extension(fmt)}"
     include = [s.strip() for s in args.include.split(",") if s.strip()] or None
     if not pm.export_preset(args.name, out, include=include, fmt=fmt):
         print(f"ERROR: failed to export preset '{args.name}': {pm.last_transfer_error}", file=sys.stderr)
         return 1
     print(f"Exported '{args.name}' -> {out}")
-    set_result(dict(name=args.name, path=out, format=fmt,
-                    portable=fmt == preset_files.FORMAT_BUNDLE))
+    set_result(dict(name=args.name, path=out, format=fmt))
     return 0
 
 

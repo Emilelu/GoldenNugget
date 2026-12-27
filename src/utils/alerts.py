@@ -10,8 +10,6 @@ member (it cannot import ``QMessageBox``); the GUI also accepts a
 ``QMessageBox.Icon`` for its own messages and maps both to the real icon.
 """
 
-from __future__ import annotations
-
 from enum import Enum
 
 

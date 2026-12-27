@@ -1,6 +1,7 @@
-// Restore Defaults section picker, shown inside the bottom card.
-// Context: resetController (titleText/messageText/sharedWarningText/pages/
-// canRestore/restoreText/cancelText), themePalette.
+// Restore Defaults section picker, shown inside the bottom card (the card
+// header carries the title).
+// Context: resetController (pages/canRestore/allSelected/selectAllText/
+// summaryText/warningText/restoreText/cancelText), themePalette.
 // Emits: done(int) — 1 = restore, 0 = cancel, -1 = closed.
 
 import QtQuick
@@ -23,29 +24,55 @@ Rectangle {
         anchors.margins: 16
         spacing: 16
 
-        Text {
+        Rectangle {
             Layout.fillWidth: true
-            text: resetController.titleText
-            color: themePalette.text
-            font.pixelSize: 17
-            font.weight: Font.Bold
-            wrapMode: Text.WordWrap
-        }
+            Layout.preferredHeight: 44
+            radius: 12
+            color: selectAllHover.containsMouse
+                   ? themePalette.surfaceHover : "transparent"
 
-        Text {
-            Layout.fillWidth: true
-            text: resetController.messageText
-            color: themePalette.text
-            font.pixelSize: 15
-            wrapMode: Text.WordWrap
-        }
+            Rectangle {
+                id: allToggle
+                anchors.left: parent.left
+                anchors.leftMargin: 4
+                anchors.verticalCenter: parent.verticalCenter
+                width: 36
+                height: 20
+                radius: 10
+                color: resetController.allSelected
+                       ? themePalette.accent : themePalette.chip
+                border.width: 1
+                border.color: resetController.allSelected
+                              ? themePalette.accent : themePalette.border
 
-        Text {
-            Layout.fillWidth: true
-            text: resetController.sharedWarningText
-            color: themePalette.text
-            font.pixelSize: 15
-            wrapMode: Text.WordWrap
+                Rectangle {
+                    width: 14
+                    height: 14
+                    radius: 7
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.left: parent.left
+                    anchors.leftMargin: resetController.allSelected ? 19 : 3
+                    color: resetController.allSelected
+                           ? themePalette.onAccent : themePalette.muted
+                    Behavior on anchors.leftMargin { NumberAnimation { duration: 120 } }
+                }
+            }
+
+            Text {
+                anchors.left: parent.left
+                anchors.leftMargin: 52
+                anchors.verticalCenter: parent.verticalCenter
+                text: resetController.selectAllText
+                color: themePalette.text
+                font.pixelSize: 14
+            }
+            MouseArea {
+                id: selectAllHover
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: resetController.toggleAll()
+            }
         }
 
         ScrollView {
@@ -82,17 +109,43 @@ Rectangle {
                         border.color: modelData.selected
                                       ? themePalette.accent : themePalette.border
 
+                        Image {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 14
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 26
+                            height: 26
+                            source: pageRow.modelData.icon
+                                    ? qmlIcons.url(pageRow.modelData.icon,
+                                                   pageRow.modelData.selected
+                                                   ? themePalette.accent
+                                                   : themePalette.text, 26)
+                                    : ""
+                            sourceSize.width: 26
+                            sourceSize.height: 26
+                            fillMode: Image.PreserveAspectFit
+                        }
                         Text {
                             anchors.left: parent.left
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
-                            anchors.leftMargin: 16
-                            anchors.rightMargin: 16
+                            anchors.leftMargin: 52
+                            anchors.rightMargin: 44
                             text: pageRow.modelData.label
                             color: pageRow.modelData.selected
                                    ? themePalette.accent : themePalette.text
                             font.pixelSize: 15
                             elide: Text.ElideRight
+                        }
+                        Text {
+                            visible: pageRow.modelData.selected
+                            anchors.right: parent.right
+                            anchors.rightMargin: 16
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "✓"
+                            color: themePalette.accent
+                            font.pixelSize: 16
+                            font.weight: Font.Bold
                         }
                         MouseArea {
                             id: rowHover
@@ -104,6 +157,48 @@ Rectangle {
                                 !pageRow.modelData.selected)
                         }
                     }
+                }
+            }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            text: resetController.summaryText
+            color: themePalette.muted
+            font.pixelSize: 13
+            wrapMode: Text.WordWrap
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: warningRow.implicitHeight + 24
+            radius: 8
+            color: themePalette.chip
+            border.width: 1
+            border.color: themePalette.warning
+
+            RowLayout {
+                id: warningRow
+                anchors.fill: parent
+                anchors.margins: 12
+                spacing: 10
+
+                Image {
+                    width: 22
+                    height: 22
+                    source: qmlIcons.url(":/icon/cable.svg", themePalette.warning, 22)
+                    sourceSize.width: 22
+                    sourceSize.height: 22
+                    fillMode: Image.PreserveAspectFit
+                    Layout.alignment: Qt.AlignTop
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: resetController.warningText
+                    color: themePalette.warning
+                    font.pixelSize: 12
+                    wrapMode: Text.WordWrap
                 }
             }
         }

@@ -6,8 +6,6 @@ values at a given time and returns a flat ``keyPath -> value`` override dict
 exactly like the TSX ``animationOverrides`` object consumed by the renderer.
 """
 
-from __future__ import annotations
-
 import math
 from bisect import bisect_right
 from dataclasses import dataclass

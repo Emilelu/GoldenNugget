@@ -321,6 +321,12 @@ def _glass_legibility():
     return GlassLegibilityTweak()
 
 
+def _uikit_animation_scale():
+    from .tweak_classes import UIKitAnimationScaleTweak
+
+    return UIKitAnimationScaleTweak()
+
+
 def _tri_state_boolean(location, key):
     from .tweak_classes import TriStateBooleanPlistTweak
 
@@ -541,6 +547,13 @@ SPECS: tuple[TweakSpec, ...] = (
        factory=lambda: _resettable_number(TweakID.SBQuickActionAnimationDuration, 0.1),
        description='Time used for app shortcut animations; units unconfirmed. Enter -1 to remove.',
        warning='This older setting may be ignored on your system version. The example number is not a proven working value. Enter -1 and apply to remove it.'),
+    _t(TweakID.UIKitAnimationDurationScale, Section.SPRINGBOARD,
+       'UIKit Animation Duration Scale', FileLocation.uikit, 'UIAnimationDragCoefficient',
+       factory=_uikit_animation_scale, kind=Kind.NUMBER, value=1.0,
+       min_value=0.1, max_value=3.0, step=0.05, min_version="26.0", max_version="27.99",
+       experimental=True,
+       description='Scales supported UIKit animations: 1 is normal, 0.5 is half the duration, and 2 is twice as long. Apply 1 to return to normal timing.',
+       warning='Also enables the UIKit/UIPreferences feature flag, which can activate other stored internal UIKit preferences. Tested in the iOS 26.4 simulator; retail delivery and iOS 27 effects remain unverified. Requires restarting affected processes. Disabling this control omits future writes; it does not undo an earlier apply.'),
     _t(TweakID.SBAppIconForceTouchEnableUIPreviewInteractionAnimations, Section.SPRINGBOARD,
        'Stop App Preview Animations', FileLocation.springboard,
        "SBAppIconForceTouchEnableUIPreviewInteractionAnimations", value=False,

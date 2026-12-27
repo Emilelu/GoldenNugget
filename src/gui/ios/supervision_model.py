@@ -8,8 +8,6 @@ back into the page, which persists the preference and refreshes the rows whose
 enabled state depends on Skip Setup / Supervision.
 """
 
-from __future__ import annotations
-
 from PySide6.QtCore import QAbstractListModel, QModelIndex, Qt
 
 # Row kinds.

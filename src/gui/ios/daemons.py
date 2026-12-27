@@ -6,8 +6,6 @@ list and the page chrome (search, filter, master switch) lives in
 """
 
 
-from __future__ import annotations
-
 from src.gui.ios.daemons_qml import QmlDaemonsContent
 
 # Historical name: tools and older callers refer to the content widget by it.

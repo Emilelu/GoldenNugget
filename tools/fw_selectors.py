@@ -25,8 +25,6 @@ Usage
     python tools/fw_selectors.py <cache> --image SpringBoardFoundation \
         --out selectors.txt [--grep Dock]
 """
-from __future__ import annotations
-
 import argparse
 import mmap
 import re

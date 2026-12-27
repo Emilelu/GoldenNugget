@@ -11,8 +11,6 @@ Decoded data is untrusted: the code is size-capped before and after
 decompression and the result goes through the same validation as an imported
 preset file. Importing stores a preset; it never applies anything.
 """
-from __future__ import annotations
-
 import binascii
 import json
 import zlib

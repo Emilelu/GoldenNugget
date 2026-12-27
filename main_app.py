@@ -1,4 +1,4 @@
-# PEP 810: defer operation-only dependencies on Python 3.15+; eager on older Python.
+# PEP 810: defer operation-only dependencies (Python 3.15+).
 __lazy_modules__ = (
     "multiprocessing",
     "runpy",
@@ -14,6 +14,9 @@ import signal
 import sys
 import traceback
 import warnings
+
+if sys.version_info < (3, 15):
+    raise SystemExit("GoldenNugget requires Python 3.15 or newer")
 
 # Enable faulthandler so a crash (or an external trigger) dumps every thread's
 # Python stack. Far more useful than the session log when diagnosing a hang.
@@ -59,6 +62,14 @@ warnings.filterwarnings("ignore")
 
 # Silence noisy Qt Wayland textinput logs (zwp_text_input_v3_leave spam)
 os.environ.setdefault("QT_LOGGING_RULES", "qt.qpa.wayland.textinput=false")
+
+# Frozen builds always open a console. This covers a direct frozen
+# main_app entry; the nugget_cli shim normally runs it first, and the
+# env marker / tty check make the second call a no-op.
+from src.utils.console_bootstrap import ensure_console
+
+if ensure_console():
+    sys.exit(0)
 
 from PySide6.QtCore import QCoreApplication, QTimer
 
@@ -218,7 +229,7 @@ def main() -> int:
 
     # Setup logging
     log_file = os.environ.get("GOLDENNUGGET_LOG_FILE")
-    verbose = "--debug" in sys.argv or os.environ.get("GOLDENNUGGET_VERBOSE") not in (None, "", "0")
+    verbose = "--debug" in sys.argv
     if verbose:
         setup_logging(log_file, logging.DEBUG, capture_pymobiledevice3=True)
     else:
@@ -242,8 +253,7 @@ def main() -> int:
     # One-time move of the pre-rename data folder into ``gnugget``. Runs
     # before the settings store is opened, so nothing has written to the new
     # location yet and the moved files cannot collide with fresh ones.
-    if "--test-mode" not in sys.argv and \
-            os.environ.get("GOLDENNUGGET_NO_DATA_MIGRATION") != "1":
+    if "--test-mode" not in sys.argv:
         from src.gui.dialogs.data_migration import maybe_prompt_migration
         if maybe_prompt_migration(app.activeWindow()):
             print("[init] User data moved into the new folder")

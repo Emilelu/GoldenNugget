@@ -5,7 +5,6 @@ RETIRED_FEATURE_FLAG_TYPES = frozenset({
     "UIKitInternalScrollDurationTweak",
     "DirectionalScrollDurationTweak",
     "DiscreteScrollDurationTweak",
-    "UIKitAnimationScaleTweak",
 })
 
 

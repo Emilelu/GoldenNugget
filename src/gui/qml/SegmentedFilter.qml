@@ -1,5 +1,5 @@
 // Shared segmented filter / selector: the QML port of the legacy QtWidgets
-// IOSSegmentedFilter (awesomeui/controls.py) with the "segmented_filter"
+// IOSSegmentedFilter (src/gui/liquid/base_controls.py) with the "segmented_filter"
 // stylesheet from src/gui/theme/styles.py - gradient track, sheen on the
 // checked segment and 13px labels. Every page uses this instead of drawing
 // its own chips, so Tweaks, Daemons and PosterBoard share one look.

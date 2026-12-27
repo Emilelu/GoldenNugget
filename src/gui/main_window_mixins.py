@@ -8,7 +8,6 @@ NavigationMixin, ApplyMixin)``.
 # QML-MIGRATION (host to be rewritten): content is QML; the QtWidgets host/chrome -> QtQuick/QML. See docs/QML_MIGRATION.md.
 
 
-import os
 import time
 from typing import TYPE_CHECKING, Any, Optional
 
@@ -16,7 +15,7 @@ from PySide6 import QtCore, QtWidgets
 from PySide6.QtCore import QCoreApplication
 from shiboken6 import isValid as _shiboken_is_valid
 
-from awesomeui.controls import IOSSectionHeader
+from src.gui.liquid.base_controls import IOSSectionHeader
 from src.controllers.video_handler import set_ignore_frame_limit
 from src.devicemanagement.constants import Version
 from src.devicemanagement.device_capabilities import device_text
@@ -260,50 +259,6 @@ def _show_message(parent, **kwargs) -> _ShellMessage:
     return dialog
 
 
-class _ProgressController(QtCore.QObject):
-    """QML-facing state of ``progress_dialog.qml``."""
-
-    changed = QtCore.Signal()
-
-    def __init__(self, title: str, label: str, parent=None):
-        super().__init__(parent)
-        self._title = title or ""
-        self._label = label or ""
-
-    @QtCore.Property(str, notify=changed)
-    def title(self):
-        return self._title
-
-    @QtCore.Property(str, notify=changed)
-    def label(self):
-        return self._label
-
-    @QtCore.Property(bool, constant=True)
-    def reduceMotion(self):
-        app = QtWidgets.QApplication.instance()
-        return bool(app.property("liquid_reduce_motion")) if app is not None else False
-
-    def set_label(self, text: str) -> None:
-        self._label = text or ""
-        self.changed.emit()
-
-
-class _ProgressWindow(QmlWindow):
-    """Indeterminate progress window, drawn by ``progress_dialog.qml``."""
-
-    def __init__(self, parent, *, title: str, label: str = ""):
-        self._controller = _ProgressController(title, label)
-        super().__init__("progress_dialog.qml",
-                         {"progressController": self._controller},
-                         parent=parent, title=title, size=(440, 190),
-                         clear_color="bg")
-
-    def setLabelText(self, text: str) -> None:
-        self._controller.set_label(text)
-
-
-
-
 if TYPE_CHECKING:
     class _WindowBase:
         """Attributes/methods ``MainWindow.__init__`` installs for its mixins.
@@ -496,22 +451,14 @@ class DeviceBarMixin(_WindowBase):
         except AttributeError:
             prev = None
         self._mobile_promo_prev_connected = connected_now
-        # Dev/test hook: GOLDENNUGGET_SHOW_MOBILE_PROMO=1 reveals the pop-up on
-        # the FIRST device scan (no unplug/replug dance, no session/persisted
-        # dismissal) without altering the production trigger logic.
-        debug_force = os.environ.get("GOLDENNUGGET_SHOW_MOBILE_PROMO") == "1"
-        if debug_force:
-            if getattr(self, "_mobile_promo_shown", False):
-                return
-        elif not connected_now or prev is not False:
+        if not connected_now or prev is not False:
             return
         if getattr(self, "_mobile_promo_shown", False):
             return
         if self.settings.value("mobile_helper/promo_dismissed", False, type=bool):
             return
-        if (self.apply_in_progress or getattr(self, "_cache_restore_in_progress", False)):
-            if not debug_force:
-                return
+        if self.apply_in_progress or getattr(self, "_cache_restore_in_progress", False):
+            return
 
         def _show():
             self._mobile_promo_shown = True
@@ -598,7 +545,6 @@ class DeviceBarMixin(_WindowBase):
         if hasattr(self, "ios_home"):
             self.ios_home.populate_device_picker()
             self.ios_home.update_device_info()
-            self.ios_home.update_status()
 
     @QtCore.Slot()
     def _on_device_connection_changed(self):
@@ -750,7 +696,6 @@ class DeviceBarMixin(_WindowBase):
         # keep the iOS home in sync
         self.ios_home.refresh_device_combo()
         self.ios_home.update_device_info()
-        self.ios_home.update_status()
         # no device -> gate the whole iOS shell behind the connect placeholder
         self._update_device_gate()
         self._maybe_show_mobile_promo()
@@ -806,7 +751,6 @@ class DeviceBarMixin(_WindowBase):
         # update the interface
         self.updateInterfaceForNewDevice()
         self.ios_home.update_device_info()
-        self.ios_home.update_status()
         if warn_for_beta and index > -1:
             self.warn_for_dev_beta()
 
@@ -1047,7 +991,7 @@ class NavigationMixin(_WindowBase):
                     bar = area.verticalScrollBar()
                     target = max(0, min(bar.maximum(), position - 12))
                     if hasattr(self, 'liquid'):
-                        from awesomeui.liquid.motion import animate
+                        from src.gui.liquid.motion import animate
                         animate(area, bar.value(), target, lambda value: bar.setValue(round(value)), duration=320)
                     else:
                         bar.setValue(target)
@@ -1210,10 +1154,6 @@ class NavigationMixin(_WindowBase):
 class ApplyMixin(_WindowBase):
     """Apply/reset orchestration, alerts and dialog prompts."""
 
-    # IOSSummaryDialog extra-button result when the user asks to update the
-    # backup cache from the pre-apply summary (QDialog.Accepted=1/Rejected=0).
-    _SUMMARY_UPDATE_CACHE = 2
-
     def open_apply_card(self) -> None:
         """Reveal the Apply UI in the shared bottom card (over the iOS shell)."""
         stack = getattr(self, "content_stack", None)
@@ -1273,26 +1213,58 @@ class ApplyMixin(_WindowBase):
         lines = []
         total = 0
 
-        def add(label, count):
+        def display_names(items):
+            """Short labels for a summary line (file stems for paths)."""
+            from pathlib import Path
+            names = []
+            for item in items:
+                if isinstance(item, str):
+                    name = item
+                else:
+                    name = (getattr(item, "name", None)
+                            or getattr(item, "title", None)
+                            or getattr(item, "display_name", None)
+                            or getattr(item, "bundle_id", None))
+                if not name:
+                    name = str(item)
+                name = str(name)
+                if "/" in name or "\\" in name:
+                    name = Path(name).stem
+                if name:
+                    names.append(name)
+            if len(names) > 6:
+                extra = QCoreApplication.translate(
+                    "Nugget", "and {0} more").format(len(names) - 6)
+                names = [*names[:6], extra]
+            return ", ".join(names)
+
+        def add(label, count, names=""):
             nonlocal total
             if count > 0:
                 total += count
-                lines.append(f"• {label}: {count}")
+                suffix = f": {names}" if names else f": {count}"
+                lines.append(f"• {label} ({count}){suffix}")
 
         for section in Section:
-            enabled = sum(
-                1 for spec in SPECS_BY_SECTION[section]
-                if getattr(tweaks.get(spec.id), "enabled", False))
-            if enabled:
-                add(QCoreApplication.translate("Nugget", section.value), enabled)
+            enabled_specs = [
+                spec for spec in SPECS_BY_SECTION[section]
+                if getattr(tweaks.get(spec.id), "enabled", False)]
+            if enabled_specs:
+                add(QCoreApplication.translate("Nugget", section.value),
+                    len(enabled_specs),
+                    display_names(
+                        QCoreApplication.translate("Nugget", spec.title)
+                        for spec in enabled_specs))
 
         pb = tweaks.get(TweakID.PosterBoard)
         if pb is not None:
-            add(QCoreApplication.translate("Nugget", "PosterBoard"), len(pb.tendies))
+            add(QCoreApplication.translate("Nugget", "PosterBoard"),
+                len(pb.tendies), display_names(pb.tendies))
 
         tmpl = tweaks.get(TweakID.Templates)
         if tmpl is not None:
-            add(QCoreApplication.translate("Nugget", "Templates"), len(tmpl.templates))
+            add(QCoreApplication.translate("Nugget", "Templates"),
+                len(tmpl.templates), display_names(tmpl.templates))
 
         st = tweaks.get(TweakID.StatusBar)
         if st is not None:
@@ -1308,7 +1280,8 @@ class ApplyMixin(_WindowBase):
 
         it = tweaks.get(TweakID.IconThemes)
         if it is not None:
-            add(QCoreApplication.translate("Nugget", "Icon Themes"), len(it.themes))
+            add(QCoreApplication.translate("Nugget", "Icon Themes"),
+                len(it.themes), display_names(it.themes))
 
         return lines, total
 
@@ -1316,10 +1289,8 @@ class ApplyMixin(_WindowBase):
     def _confirm_apply_summary(self) -> bool:
         """Show the pre-apply summary; True only if the user confirms.
 
-        When the backup cache is enabled, an extra "Update Cache" button lets
-        the user force a cache refresh right here — the running summary shows
-        the cache's creation date, the refresh runs in a background thread,
-        and the dialog re-opens with the fresh date.
+        The summary shows the backup cache's creation date when the cache is
+        enabled; closing the card (Close / Escape) cancels, like Cancel did.
         """
         if not self.device_manager.get_current_device_udid():
             _show_message(
@@ -1329,74 +1300,67 @@ class ApplyMixin(_WindowBase):
                     "Nugget", "Connect and unlock an iPhone before applying tweaks."),
                 icon="warning")
             return False
-        liquid = getattr(self, 'liquid', None)
-        if liquid is not None and liquid.restore._confirming:
-            return liquid.restore.confirm_review()
-        cache_enabled = self._backup_cache_enabled()
-        while True:
-            lines, total = self._build_apply_summary()
-            if not lines:
-                _show_message(
-                    self,
-                    title=QCoreApplication.translate("Nugget", "Nothing to apply"),
-                    text=QCoreApplication.translate(
-                        "Nugget",
-                        "No tweaks, daemons, wallpapers or templates are enabled. "
-                        "Enable something first."),
-                    icon="info")
-                return False
-            if cache_enabled:
-                cache_line = self._backup_cache_summary_line()
-                if cache_line:
-                    lines.append(cache_line)
-            storage_warning = self._storage_warning_line()
-            if storage_warning:
-                lines.append(storage_warning)
-            storage_estimate = self._storage_estimate_line()
-            if storage_estimate:
-                lines.append(storage_estimate)
-            lines.append(self._time_estimate_line(total))
-            battery_warning = self._battery_warning_line()
-            if battery_warning:
-                lines.append(battery_warning)
-            compatibility_warning = self._compatibility_warning_line()
-            if compatibility_warning:
-                lines.append(compatibility_warning)
-            from src.gui.ios.components import IOSSummaryDialog
-            report = self._risk_report()
-            risk_controller = acknowledge = None
-            if report is not None:
-                from src.controllers.risk_assessment import RiskLevel
-                from src.gui.ios.risk_panel import _RiskController
-                risk_controller = _RiskController(report)
-                if report.level == RiskLevel.HIGH:
-                    acknowledge = QCoreApplication.translate(
-                        "RiskAssessment", "I understand the risks and want to apply anyway")
-            dlg = IOSSummaryDialog(
-                title=QCoreApplication.translate("Nugget", "Apply Tweaks"),
-                lines=lines,
-                muted=QCoreApplication.translate(
+        lines, total = self._build_apply_summary()
+        if not lines:
+            _show_message(
+                self,
+                title=QCoreApplication.translate("Nugget", "Nothing to apply"),
+                text=QCoreApplication.translate(
                     "Nugget",
-                    "Your device reboots when it's done. If you turn Find My off "
-                    "for this apply, turn it back on afterwards. A protective "
-                    "backup runs first."),
-                confirm_text=QCoreApplication.translate("Nugget", "Apply"),
-                extra_button=(QCoreApplication.translate("Nugget", "Update Cache")
-                              if cache_enabled else ""),
-                parent=self, window=self,
-                details_callback=lambda _: self._show_apply_preview(self),
-                risk_controller=risk_controller,
-                acknowledge_text=acknowledge or "",
-                preview_callback=lambda _: self.show_device_twin(self))
-            res = dlg.exec()
-            if res == self._SUMMARY_UPDATE_CACHE:
-                self._run_cache_update()
-                # Re-open the summary (with the refreshed cache date) so the
-                # user can review and then confirm or cancel.
-                continue
-            if res != 1:
-                return False
-            return self._confirm_tweak_conflicts()
+                    "No tweaks, daemons, wallpapers or templates are enabled. "
+                    "Enable something first."),
+                icon="info")
+            return False
+        q = QCoreApplication.translate
+        device_model = self.device_manager.get_current_device_model() or ""
+        device_version = self.device_manager.get_current_device_version() or ""
+        if device_model and device_version:
+            lines.insert(0, q("Nugget", "• Device: {0} • iOS {1}").format(
+                device_model, device_version))
+        elif device_model or device_version:
+            lines.insert(0, q("Nugget", "• Device: {0}").format(
+                device_model or device_version))
+        lines.append(q("Nugget", "• Total changes: {0}").format(total))
+        if self._backup_cache_enabled():
+            cache_line = self._backup_cache_summary_line()
+            if cache_line:
+                lines.append(cache_line)
+        storage_warning = self._storage_warning_line()
+        if storage_warning:
+            lines.append(storage_warning)
+        storage_estimate = self._storage_estimate_line()
+        if storage_estimate:
+            lines.append(storage_estimate)
+        lines.append(self._time_estimate_line(total))
+        battery_warning = self._battery_warning_line()
+        if battery_warning:
+            lines.append(battery_warning)
+        compatibility_warning = self._compatibility_warning_line()
+        if compatibility_warning:
+            lines.append(compatibility_warning)
+        from src.gui.ios.components import IOSSummaryDialog
+        report = self._risk_report()
+        risk_controller = acknowledge = None
+        if report is not None:
+            from src.controllers.risk_assessment import RiskLevel
+            from src.gui.ios.risk_panel import _RiskController
+            # Only a High verdict gets a panel on the confirm dialog;
+            # Low/Medium are noise there.
+            if report.level == RiskLevel.HIGH:
+                risk_controller = _RiskController(report)
+            if report.level == RiskLevel.HIGH:
+                acknowledge = QCoreApplication.translate(
+                    "RiskAssessment", "I understand the risks and want to apply anyway")
+        dlg = IOSSummaryDialog(
+            title=QCoreApplication.translate("Nugget", "Apply Tweaks"),
+            lines=lines,
+            confirm_text=QCoreApplication.translate("Nugget", "Apply"),
+            parent=self, window=self,
+            risk_controller=risk_controller,
+            acknowledge_text=acknowledge or "")
+        if dlg.exec() != 1:
+            return False
+        return self._confirm_tweak_conflicts()
 
     def show_device_twin(self, parent=None):
         from src.gui.dialogs.device_twin import show_current_twin
@@ -1573,8 +1537,7 @@ class ApplyMixin(_WindowBase):
         dialog.deleteLater()
 
     def _backup_cache_enabled(self) -> bool:
-        return (self.device_manager.pref_manager.use_backup_cache
-                and not os.environ.get("GOLDENNUGGET_NO_BACKUP_CACHE"))
+        return self.device_manager.pref_manager.use_backup_cache
 
     def _backup_cache_summary_line(self) -> str:
         udid = self.device_manager.get_current_device_udid()
@@ -1591,48 +1554,6 @@ class ApplyMixin(_WindowBase):
             "Nugget",
             "• Backup cache from: {0} (reused if fresh)").format(
                 info.get("created") or "unknown")
-
-    def _run_cache_update(self) -> bool:
-        """Force a backup-cache refresh in a background thread, modally.
-
-        Returns True only when the refresh ran to completion. The progress
-        dialog stays open until ``finished_with_result`` fires; a failure
-        already surfaced through the alert pipeline.
-        """
-        from src.gui.thread_workers.apply_worker import CacheUpdateThread
-        udid = self.device_manager.get_current_device_udid()
-        if not udid:
-            _show_message(
-                self,
-                title=QCoreApplication.translate("Nugget", "Update Cache"),
-                text=QCoreApplication.translate(
-                    "Nugget", "No device is selected. Connect your device first."),
-                icon="info")
-            return False
-        worker = CacheUpdateThread(manager=self.device_manager)
-        self._cache_update_thread = worker  # keep a strong ref while running
-        prog = _ProgressWindow(
-            self,
-            title=QCoreApplication.translate("Nugget", "Update Cache"),
-            label=QCoreApplication.translate("Nugget", "Updating backup cache..."))
-        result = [False]
-
-        def _on_progress(txt):
-            prog.setLabelText(txt)
-
-        def _on_finish(ok: bool, _err: str):
-            result[0] = ok
-            prog.done(0)
-
-        worker.progress.connect(_on_progress)
-        worker.finished_with_result.connect(_on_finish)
-        worker.alert.connect(self.alert_message)
-        worker.finished.connect(worker.deleteLater)
-        worker.start()
-        # Modal event loop — worker signals keep flowing until _on_finish closes it.
-        prog.exec()
-        return result[0]
-
 
     def apply_changes(self, reset_pages: list=None):
         if self.apply_in_progress or getattr(self, '_cache_restore_in_progress', False):
@@ -1825,9 +1746,9 @@ class ApplyMixin(_WindowBase):
             except Exception:
                 pass
         self._schedule_device_event_refresh()
-        experience = getattr(self, "liquid", None)
-        if experience is not None:
-            experience.restore.sync_apply_button()
+        self.ios_home.apply_btn.setText('Apply Changes')
+        self.ios_home.apply_btn.setEnabled(
+            not (self.apply_in_progress or getattr(self, '_cache_restore_in_progress', False)))
 
 
     def _cache_restore_thread_finished(self):
@@ -1986,10 +1907,9 @@ class ApplyMixin(_WindowBase):
         if experience is not None:
             experience.restore_button.setDisabled(
                 disabled or self.apply_in_progress or getattr(self, '_cache_restore_in_progress', False))
-            if disabled:
-                experience.restore.hide()
-                experience.restore_changes_panel.hide()
-            experience.restore.sync_apply_button()
+            self.ios_home.apply_btn.setText('Apply Changes')
+            self.ios_home.apply_btn.setEnabled(
+                not (self.apply_in_progress or getattr(self, '_cache_restore_in_progress', False)))
         self.ios_home.set_operation_busy(self.apply_in_progress or getattr(self, "_cache_restore_in_progress", False))
         apply_page = self.built_page("ios_apply")
         if apply_page is not None and (disabled or not self.apply_in_progress):

@@ -22,7 +22,7 @@ See the [installation guide](https://github.com/GoldensHQ/GoldenNugget/wiki/Inst
 
 ## Running from source
 Requirements:
-- Python 3.14 (older cloud also work)
+- Python 3.15+ (older versions are not supported)
 - QT 6.9.6+ (6.12 is recommended)
 
 1. Install the device connection tools listed in [Requirements](#requirements).
@@ -203,7 +203,7 @@ Want to see your name here? Open a [Pull Request](https://github.com/GoldensHQ/G
   - Python 3.15 or newer
 </details>
 
-> All pinned deps are in `requirements.txt` and `requirements-legacy.txt` for older systems (incl. PyInstaller for building).
+> All pinned deps are in `requirements.txt` (incl. PyInstaller for building); Python 3.15+ is required.
 
 ## Documentation
 

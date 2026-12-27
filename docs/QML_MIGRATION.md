@@ -14,7 +14,7 @@ marker comment near the top:
 
 When a module is fully migrated, **delete its marker and update its row here**.
 `grep -rn "QML-MIGRATION" src/` lists what is left. Do not add markers to the
-vendored `awesomeui/` package (see below).
+bundled `src/gui/liquid/` package (see below).
 
 ## Status legend
 
@@ -25,8 +25,8 @@ vendored `awesomeui/` package (see below).
 | `QML` | Already QtQuick/QML. Done. |
 | `GLUE` | QtWidgets is only used for app bootstrap, the tray icon, native `QMessageBox`/`QFileDialog` prompts, clipboard or thread-worker dialogs. Not a page; no marker. |
 
-Current snapshot: **1 `REWRITE`**, **12 `HOST`**, **73 QML views**, **25 vendored
-awesomeUI widget modules**, and the QtWidgets glue listed below.
+Current snapshot: **1 `REWRITE`**, **12 `HOST`**, **73 QML views**, **25 bundled
+liquid widget modules**, and the QtWidgets glue listed below.
 
 ## Shell / window layer
 
@@ -121,7 +121,7 @@ inherits `ConfirmationDialog`, so it migrates together with `confirmation.py`.
 
 | Module | Status | Notes |
 |---|---|---|
-| `src/gui/widgets.py` | adapter | No QtWidgets import; binds the vendored awesomeUI widgets to the theme. Follows awesomeUI. |
+| `src/gui/widgets.py` | adapter | No QtWidgets import; binds the bundled `src/gui/liquid` widgets to the theme. |
 | `src/gui/theme/styles.py` | `GLUE` | QSS templates for QtWidgets; retires with the migration. |
 | `src/gui/theme/theme_manager.py` | `GLUE` | Builds the native `QPalette`; retires with the migration. |
 
@@ -225,14 +225,13 @@ QtCore-only and are not migration targets.
 | `src/gui/dialogs/hotload_warning.py` | `QMessageBox` |
 | `src/gui/dialogs/posterboard_prompts.py` | Native `QMessageBox`/`QInputDialog` prompts; becomes QML when the pages are |
 
-## Vendored awesomeUI (`awesomeui/`)
+## Bundled liquid widgets (`src/gui/liquid/`)
 
-`awesomeui/` is imported from the separate awesomeUI project
-(`awesomeui/upstream.json` records the source hashes). Its widgets are still
-PySide6 QtWidgets and are **also to be rewritten**, but the rewrite belongs
-upstream there; do not add markers or local edits here.
+`src/gui/liquid/` is vendored into this repository (origin and source hashes in
+`upstream.json`). Its widgets are still PySide6 QtWidgets and are **also to be
+rewritten**; do not add QML-MIGRATION markers here.
 
-- Widget modules to rewrite: `widgets.py`, `controls.py`, `phone_frame.py`,
+- Widget modules to rewrite: `widgets.py`, `base_controls.py`, `phone_frame.py`,
   `multicombobox.py`, `resizable_image_label.py`,
   `liquid/appearance.py`, `liquid/cards.py`, `liquid/choice_editor.py`,
   `liquid/circle_palette.py`, `liquid/color_editor.py`, `liquid/controls.py`,

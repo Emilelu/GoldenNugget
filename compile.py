@@ -6,6 +6,9 @@ import subprocess
 import sys
 from sys import argv, platform
 
+if sys.version_info < (3, 15):
+    raise SystemExit("GoldenNugget requires Python 3.15 or newer")
+
 import PyInstaller.__main__
 
 target_arch = next((arg for arg in argv if arg.startswith("--target-arch=")), None)
@@ -128,6 +131,12 @@ args = [
     '--icon=' + ('src/qt/mobile_icon.icns' if platform == "darwin" else 'nugget.ico'),
     '--onedir',
     '--noconfirm',
+    # The frozen build ALWAYS opens a console window (user requirement):
+    # never --windowed/--noconsole. macOS appends --windowed below ONLY
+    # because PyInstaller ties .app-bundle creation to it; that bundle's
+    # runtime re-launches inside Terminal.app (src/utils/console_bootstrap),
+    # so the console still opens on every platform.
+    '--console',
     '--collect-all=pillow_heif',
     '--collect-all=PIL',
     # The simpleidevice wheel bundles the native engine libraries inside the
@@ -174,7 +183,7 @@ args = [
     # dock/notification/device buttons rendered without icons.
     # Bundle with os.pathsep, not ':' — on Windows the separator is ';'.
     '--add-data=' + os.pathsep.join(('src/gui/liquid/assets', 'src/gui/liquid/assets')),
-    '--add-data=' + os.pathsep.join(('awesomeui/LICENSE', 'licenses/awesomeUI')),
+    '--add-data=' + os.pathsep.join(('src/gui/liquid/LICENSE', 'licenses/awesomeUI')),
     # Release news ships with every packaged version (NEWS.md at the bundle
     # root); users read what changed even outside the What's New window.
     '--add-data=' + os.pathsep.join(('NEWS.md', '.')),
@@ -182,8 +191,8 @@ args = [
     # directory (Path(__file__).parent/'whats_new') — see the README there.
     '--add-data=' + os.pathsep.join(('src/gui/whats_new', 'src/gui/whats_new')),
     '--add-data=' + os.pathsep.join(('src/gui/qml', 'src/gui/qml')),
-    # awesomeui ships its own QML assets (QML-backed liquid controls) under
-    # src/gui/liquid/qml once the submodule is materialised into src/gui/liquid.
+    # The liquid UI ships its own QML assets (QML-backed liquid controls) under
+    # src/gui/liquid/qml.
     '--add-data=' + os.pathsep.join(('src/gui/liquid/qml', 'src/gui/liquid/qml')),
     # Bundle the helper tool modules (imported lazily by the CLI wrapper).
     '--hidden-import=apply_wallpaper',
@@ -241,6 +250,11 @@ if platform == "darwin":
         print("[!] sslpsk_pmd3 not found, skipping macOS dylib cleanup.")
     # -------------------------
 
+    # --windowed here does NOT mean "no console": on macOS it is the only
+    # way PyInstaller emits the .app bundle, and the bundle process
+    # re-launches itself in Terminal.app at startup
+    # (src/utils/console_bootstrap.ensure_console), so a console window
+    # always opens. It must stay AFTER the base --console (last flag wins).
     args.append('--windowed')
     args.append('--osx-bundle-identifier=com.leemin.Nugget')
 
@@ -300,57 +314,7 @@ if os.path.isdir(_sid_auditwheel_libs):
     print(f"[+] Bundling auditwheel libraries from {_sid_auditwheel_libs}")
 
 
-# --- src/gui/liquid: materialise the submodule symlink for analysis --------# src/gui/liquid is a symlink into the awesomeui submodule. A checkout without
-# symlink support (Windows, a source ZIP) materialises it as a text file, so
-# PyInstaller sees no package there and the frozen app ships without ANY liquid
-# module: the 10.0 Windows beta died at import of src/gui/widgets.py
-# (`from src.gui.liquid.controls import ...`) and never reached its log. Copy
-# the real tree in for the build, then put the checkout back.
-_repo_root = os.path.dirname(os.path.abspath(__file__))
-_liquid_link = os.path.join(_repo_root, "src", "gui", "liquid")
-_liquid_real = os.path.join(_repo_root, "awesomeui", "liquid")
-# The entry can be a real symlink (Unix checkout), a plain text file holding
-# the link target (checkout without symlink support) or a symlink that does not
-# resolve to that directory (a Windows runner link to the submodule). exists()
-# follows links and reports False for the unresolvable case while the entry is
-# still there, so probe with lexists() and remove whatever is actually present.
-_liquid_saved = None
-_liquid_saved_link = None
-_liquid_copied = False
-if not os.path.isdir(_liquid_link) and os.path.isdir(_liquid_real):
-    if os.path.lexists(_liquid_link):
-        if os.path.islink(_liquid_link):
-            try:
-                _liquid_saved_link = os.readlink(_liquid_link)
-            except OSError:
-                _liquid_saved_link = None
-        else:
-            with open(_liquid_link, "rb") as _fh:
-                _liquid_saved = _fh.read()
-        try:
-            os.unlink(_liquid_link)
-        except OSError:
-            shutil.rmtree(_liquid_link, ignore_errors=True)
-        if os.path.lexists(_liquid_link):
-            raise SystemExit(f"[!] Cannot clear {_liquid_link} to materialise the liquid UI")
-    shutil.copytree(_liquid_real, _liquid_link)
-    _liquid_copied = True
-    print(f"[+] Materialised src/gui/liquid from {_liquid_real} for the build")
-
-try:
-    PyInstaller.__main__.run(args)
-finally:
-    if _liquid_copied:
-        shutil.rmtree(_liquid_link, ignore_errors=True)
-        if _liquid_saved is not None:
-            with open(_liquid_link, "wb") as _fh:
-                _fh.write(_liquid_saved)
-        elif _liquid_saved_link is not None:
-            try:
-                os.symlink(_liquid_saved_link, _liquid_link)
-            except OSError:
-                pass
-        print("[+] Restored the src/gui/liquid checkout entry")
+PyInstaller.__main__.run(args)
 
 # The wheel ships its native engine inside the package (simpleidevice/_lib).
 # Require the actual engine image in the built bundle so a missing library can
@@ -475,7 +439,7 @@ if _missing_modules:
         "[!] the frozen bundle is missing modules the app imports at startup: "
         + ", ".join(_missing_modules)
         + "\n    Check the PyInstaller analysis warnings; the installed "
-          "simpleidevice package and awesomeui submodule must be present."
+          "simpleidevice package must be present."
     )
 print(f"[+] Verified startup modules in the bundled PYZ: "
       f"{', '.join(_REQUIRED_BUNDLED_MODULES)}")

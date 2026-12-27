@@ -23,20 +23,12 @@ Rectangle {
     property string processStatusText: ""
     property bool processStatusVisible: false
     property color processStatusColor: themePalette.accent
-    property string presetSubtitle: ""
-    property string statusText: ""
-    property bool statusVisible: false
-    property string deviceNameText: ""
-    property string deviceSoftwareText: ""
-    property string deviceConnectionText: ""
-    property bool deviceConnectionVisible: false
     property string updateText: ""
     property bool updateInfoVisible: false
 
     signal applyClicked()
     signal restoreClicked()
     signal operationStatusClicked()
-    signal statusLinkActivated()
 
     Flickable {
         id: scroll
@@ -64,13 +56,6 @@ Rectangle {
             topPadding: 6 + root.topInset
             bottomPadding: root.bottomInset
             spacing: 12
-
-            Item {
-                id: linksRow
-                objectName: "linksRow"
-                width: column.contentWidth
-                height: 0
-            }
 
             Item {
                 id: cardsSlot
@@ -225,23 +210,6 @@ Rectangle {
                 color: themePalette.muted
                 wrapMode: Text.WordWrap
                 font.pixelSize: 13
-            }
-
-            Text {
-                id: statusLabel
-                width: column.contentWidth
-                visible: root.statusVisible
-                text: root.statusText
-                textFormat: Text.RichText
-                wrapMode: Text.NoWrap
-                color: themePalette.text
-                font.pixelSize: 13
-                font.weight: Font.DemiBold
-
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: root.statusLinkActivated()
-                }
             }
         }
     }

@@ -46,9 +46,6 @@ class PresetRepository:
         presets are always written as version-3 ``.yaml``.
         """
         safe_name = self._sanitize_name(name)
-        if name == "AutoSave":
-            # AutoSave is a hot, JSON-only cache written by autosave_store.
-            return os.path.join(self.presets_dir, f"{safe_name}{JSON_EXTENSION}")
         for ext in _LOCAL_EXTENSIONS:
             path = os.path.join(self.presets_dir, f"{safe_name}{ext}")
             if os.path.isfile(path):
@@ -56,9 +53,11 @@ class PresetRepository:
         return os.path.join(self.presets_dir, f"{safe_name}{YAML_EXTENSIONS[0]}")
 
     def write_path(self, name: str) -> str:
-        """Where a preset is written, independent of any legacy file present."""
-        if name == "AutoSave":
-            return os.path.join(self.presets_dir, f"{self._sanitize_name(name)}{JSON_EXTENSION}")
+        """Where a preset is written, independent of any legacy file present.
+
+        Always version-3 YAML — including AutoSave, whose legacy ``.json``
+        file stays readable until the first v3 write replaces it.
+        """
         return os.path.join(self.presets_dir, f"{self._sanitize_name(name)}{YAML_EXTENSIONS[0]}")
 
     def list_presets(self) -> list[str]:

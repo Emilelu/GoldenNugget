@@ -25,8 +25,6 @@ Who translates?
 reason; at runtime it simply returns *text*.
 """
 
-from __future__ import annotations
-
 import sys
 from typing import Callable, Optional
 

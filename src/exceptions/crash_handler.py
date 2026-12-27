@@ -93,7 +93,7 @@ def _app_name() -> str:
 
 #: First-party packages that live in git submodules; when one is missing from
 #: the checkout the crash report should say so instead of a bare ModuleNotFound.
-_SUBMODULE_PACKAGES = ("awesomeui", "i18n")
+_SUBMODULE_PACKAGES = ("i18n",)
 
 
 def _missing_submodule(exc_value) -> Optional[str]:

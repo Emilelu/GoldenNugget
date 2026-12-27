@@ -11,8 +11,6 @@ Behaviour stays in Python: the page answers the QML ``toggle``/``favorite``/
 and asks the model to repaint it.
 """
 
-from __future__ import annotations
-
 from PySide6.QtCore import (
     Property,
     QAbstractListModel,

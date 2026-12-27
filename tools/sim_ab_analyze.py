@@ -25,8 +25,6 @@
     python tools/sim_ab_analyze.py /tmp/sweep9
     python tools/sim_ab_analyze.py /tmp/sweep9 --thresh 0.02 --mask-frac 0.075
 """
-from __future__ import annotations
-
 import argparse
 import os
 import statistics

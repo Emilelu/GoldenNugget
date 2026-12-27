@@ -1,12 +1,10 @@
-"""Portable preset archives: JSON plus hashed template/icon assets.
+"""Portable preset archives (``.gnmpreset``): JSON plus hashed assets.
 
-``.gnpreset`` keeps the original ``manifest.json`` layout so older GoldenNugget
-builds can still import it. ``.gnmpreset`` (the recommended merged export) is
-a new-build archive: it keeps that v2 manifest and all assets, and adds a
+A ``.gnmpreset`` archive keeps a v2 ``manifest.json`` with all assets and a
 ``preset.gnmpreset`` YAML document holding the v3 header, the complete v3
 preset, the complete v2 JSON preset and the note that v2 holds everything an
-older build needs. Older builds should use the explicit Version 2 export;
-they reject archives with members beyond ``manifest.json`` and ``assets/``.
+older build needs. Manifest-only legacy ``.gnpreset`` bundles are no longer
+written or read.
 
 Wallpapers remain excluded by the preset contract. Import never activates a
 preset; assets are staged in a unique persistent directory owned by that import.
@@ -43,8 +41,8 @@ def _asset_slots(data):
                     yield theme, 'icon_path'
 
 
-def export_bundle(data, destination, *, merged=False):
-    data = copy.deepcopy(data)
+def export_bundle(data, destination):
+    data = preset_files.only_enabled(copy.deepcopy(data))
     data['tweaks'].pop('PosterBoard', None)
     files, assets = {}, {}
     for owner, key in _asset_slots(data):
@@ -64,20 +62,17 @@ def export_bundle(data, destination, *, merged=False):
         assets[name] = dict(sha256=digest.hexdigest(), size=size)
         owner[key] = 'bundle://' + name
 
-    # The legacy manifest is always written so the merged archive carries the
-    # same v2 selections and assets as a plain .gnpreset export. Old builds use
-    # the Version 2 JSON export; their strict member check rejects the extra
-    # preset.gnmpreset document.
-    manifest = dict(format=FORMAT, version=1, merged=bool(merged),
+    # The v2 manifest rides along so the archive carries the same selections
+    # and assets in the legacy layout. Old builds reject the extra
+    # preset.gnmpreset document and use the explicit Version 2 export.
+    manifest = dict(format=FORMAT, version=1, merged=True,
                     preset=preset_files.v2_data(data), assets=assets)
     raw = json.dumps(manifest, ensure_ascii=False, indent=2).encode('utf-8')
     if len(raw) > MANIFEST_LIMIT:
         raise ValueError('Preset metadata is too large.')
-    merged_raw = None
-    if merged:
-        merged_raw = preset_files.dumps(preset_files.FORMAT_MERGED, data).encode('utf-8')
-        if len(merged_raw) > MANIFEST_LIMIT:
-            raise ValueError('Merged preset document is too large.')
+    merged_raw = preset_files.dumps(preset_files.FORMAT_MERGED, data).encode('utf-8')
+    if len(merged_raw) > MANIFEST_LIMIT:
+        raise ValueError('Merged preset document is too large.')
 
     destination = Path(destination)
     temporary = None
@@ -121,22 +116,22 @@ def import_bundle(source, assets_base, validate):
             legacy_data, assets = manifest.get('preset'), manifest.get('assets')
             names = {info.filename for info in members if not info.is_dir()}
 
-            data = legacy_data
-            if MERGED_MANIFEST_NAME in names:
-                if archive.getinfo(MERGED_MANIFEST_NAME).file_size > MANIFEST_LIMIT:
-                    raise ValueError('Merged preset document is too large.')
-                text = archive.read(MERGED_MANIFEST_NAME).decode('utf-8')
-                data = preset_files.parse(text)
-                # The v2 block must carry the same selections as the v3 block,
-                # otherwise an older GoldenNugget would restore a different setup.
-                if preset_files.v2_data(data).get('tweaks') != \
-                        (legacy_data or {}).get('tweaks'):
-                    raise ValueError('Merged preset versions do not match.')
+            if MERGED_MANIFEST_NAME not in names:
+                raise ValueError(
+                    'Unsupported portable preset format: legacy .gnpreset '
+                    'bundles are no longer supported; use a .gnmpreset archive.')
+            if archive.getinfo(MERGED_MANIFEST_NAME).file_size > MANIFEST_LIMIT:
+                raise ValueError('Merged preset document is too large.')
+            text = archive.read(MERGED_MANIFEST_NAME).decode('utf-8')
+            data = preset_files.parse(text)
+            # The v2 block must carry the same selections as the v3 block,
+            # otherwise an older GoldenNugget would restore a different setup.
+            if preset_files.v2_data(data).get('tweaks') != \
+                    (legacy_data or {}).get('tweaks'):
+                raise ValueError('Merged preset versions do not match.')
             if not validate(data) or not isinstance(assets, dict):
                 raise ValueError('Invalid portable preset metadata.')
-            expected = {MANIFEST_NAME, *assets}
-            if MERGED_MANIFEST_NAME in names:
-                expected.add(MERGED_MANIFEST_NAME)
+            expected = {MANIFEST_NAME, MERGED_MANIFEST_NAME, *assets}
             if names != expected:
                 raise ValueError('Preset contains missing or unlisted assets.')
             references = list(_asset_slots(data))

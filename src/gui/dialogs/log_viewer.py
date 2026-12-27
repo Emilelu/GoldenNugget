@@ -24,13 +24,11 @@ verbose session cheap to re-render every second.
 """
 
 
-from __future__ import annotations
-
 import os
 
 from PySide6.QtCore import (
-    Property,
     QT_TRANSLATE_NOOP,
+    Property,
     QCoreApplication,
     QObject,
     QTimer,

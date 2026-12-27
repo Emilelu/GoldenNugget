@@ -5,8 +5,6 @@ read-modify-write. The lock file contains the owning PID; a lock left behind
 by a dead process is considered stale and is reclaimed.
 """
 
-from __future__ import annotations
-
 import os
 import time
 

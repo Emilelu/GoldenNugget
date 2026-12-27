@@ -31,7 +31,6 @@ _T = QCoreApplication.translate
 EXPORT_FILTERS = (
     (_T("Nugget", "Merged Export (recommended) (*.gnmpreset)"), preset_files.FORMAT_MERGED),
     (_T("Nugget", "Version 3 (Raw YAML) (*.yaml)"), preset_files.FORMAT_V3),
-    (_T("Nugget", "Version 2 (Deprecated, not recommended) (*.json)"), preset_files.FORMAT_V2),
 )
 
 
@@ -45,7 +44,6 @@ def _export_choice(file_path: str, selected_filter: str) -> tuple[str, str]:
     for pattern, candidate in (
         ("*.gnmpreset", preset_files.FORMAT_MERGED),
         ("*.yaml", preset_files.FORMAT_V3),
-        ("*.json", preset_files.FORMAT_V2),
     ):
         if pattern in (selected_filter or ""):
             fmt = candidate
@@ -315,7 +313,7 @@ def import_preset_flow(parent, pm: PresetManager) -> Optional[str]:
     """Import a preset file. Returns the new preset name, or None."""
     file_path, _ = QFileDialog.getOpenFileName(
         parent, _T("Nugget", "Import Preset"), "",
-        _T("Nugget", "Preset Files (*.gnmpreset *.yaml *.yml *.json *.gnpreset)"))
+        _T("Nugget", "Preset Files (*.gnmpreset *.yaml *.yml *.json)"))
     if not file_path:
         return None
     from src.gui.dialogs.file_task import run_file_task

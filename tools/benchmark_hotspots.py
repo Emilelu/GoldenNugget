@@ -3,8 +3,6 @@
 Run from the repository root: python3 tools/benchmark_hotspots.py
 The JSON output measures existing implementations, not proposed replacements.
 """
-from __future__ import annotations
-
 import json
 import os
 import platform

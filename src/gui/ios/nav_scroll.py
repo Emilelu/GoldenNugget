@@ -5,8 +5,6 @@ row to one of its ``nav_categories`` pills and highlights it in ``NavBar``.
 The mapping stays on each page because its row/category layout is page-specific.
 """
 
-from __future__ import annotations
-
 import time
 
 from PySide6.QtCore import QTimer

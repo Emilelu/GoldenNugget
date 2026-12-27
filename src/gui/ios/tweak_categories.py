@@ -7,6 +7,7 @@ SPRINGBOARD_GROUPS = {
         "DisableControlSymbolAnimations",
         "SBDisableIconParallax", "SBDisableIconFlyInAnimation", "SBDisableParallaxOnPageControl",
         "SBAppIconForceTouchAnimationDurationMultiplier", "SBQuickActionAnimationDuration",
+        "UIKitAnimationDurationScale",
         "SBAppIconForceTouchEnableUIPreviewInteractionAnimations",
     ),
     "iPad Dock": (

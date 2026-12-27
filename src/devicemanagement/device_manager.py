@@ -1,6 +1,6 @@
 from collections.abc import Mapping
 
-# PEP 810: defer operation-only dependencies on Python 3.15+; eager on older Python.
+# PEP 810: defer operation-only dependencies (Python 3.15+).
 __lazy_modules__ = (
     "simpleidevice.services.mobile_config",
     "simpleidevice.services.mobilebackup2",
@@ -64,10 +64,7 @@ from src.exceptions.nugget_exception import (
     BackupStorageError,
     NuggetException,
 )
-from src.restore.afc_media import (
-    afc_media_dir_for,
-    afc_media_enabled,
-)
+from src.restore.afc_media import afc_media_dir_for
 from src.restore.find_my_wait import ApplyCancelledError
 from src.restore.protective import log_error, log_info, log_warn
 from src.restore.restore import FileToRestore, restore_files
@@ -97,7 +94,6 @@ def get_files_list_str(files_list: list[FileToRestore] = None) -> str:
     return files_str
 
 def show_apply_error(e: Exception, update_label=lambda x: None, files_list: list[FileToRestore] = None):
-    from src.restore.inject import FeatureFlagBaselineUnavailable
     traceback_text = "".join(traceback.format_exception(type(e), e, e.__traceback__))
     print(traceback_text)
     # _restore_ios27 attaches the path as an exception note, which only the
@@ -152,12 +148,6 @@ def show_apply_error(e: Exception, update_label=lambda x: None, files_list: list
     elif isinstance(e, InvalidServiceError):
         return ApplyAlertMessage(QCoreApplication.tr("The requested device service is unavailable. This error alone does not establish whether Developer Mode is enabled."),
                                  detailed_txt="TRACEBACK:\n\n" + traceback_text)
-    elif isinstance(e, FeatureFlagBaselineUnavailable):
-        return ApplyAlertMessage(
-            QCoreApplication.tr('Feature flag overrides cannot be prepared from this backup. Set feature-flag controls to Not Used before applying other changes.'),
-            title=QCoreApplication.tr('Feature flag baseline unavailable'),
-            detailed_txt=str(e), backup_path=backup_path,
-            exc_type=type(e), exc_value=e)
     elif isinstance(e, NuggetException):
         return ApplyAlertMessage(str(e), detailed_txt=e.detailed_text,
                                  backup_path=backup_path)
@@ -200,10 +190,6 @@ class DeviceManager:
         # known). Lets _apply_tweak_pass skip its own lockdown round-trip on
         # most applies — Phase 0 already paid for the check.
         self._known_backup_encryption: Optional[bool] = None
-
-        # Set only by GOLDENNUGGET_NO_PROTECTIVE_BACKUP=1. A failed backup must
-        # not set this: that would start the iOS 27 restore with nothing to put back.
-        self._protective_backup_skipped = False
 
         # ETA estimator for the three-phase restore (reset before each restore).
         self._restore_eta = ProgressEta()
@@ -570,7 +556,7 @@ class DeviceManager:
                     skip_protective_backup=skip_protective_backup,
                     include_keychain=include_keychain,
                     prompt_choice=prompt_choice,
-                    afc_media=afc_media_enabled(self.pref_manager.use_afc_media),
+                    afc_media=self.pref_manager.use_afc_media,
                     supervised=supervised,
                     organization_name=organization_name,
                     stage_callback=self._report_operation_stage,
@@ -831,7 +817,6 @@ class DeviceManager:
                             'PosterKit archive editing cannot extract encrypted device backups in this build. '
                             'No backup or injection started. Do not disable encryption to bypass this check.')
             update_label(QCoreApplication.tr("Applying changes to files..."))
-            self._protective_backup_skipped = False
             self._known_backup_encryption = None  # re-established by Phase 0
 
             # iOS 26.2+ (iOS 27 era) uses the heavy three-phase protective restore
@@ -851,18 +836,8 @@ class DeviceManager:
             #    happens through the targeted PosterBoard-only backup below.
             prepared_root = None
             pb_from_cache = False
-            raw_sparse = os.environ.get("GOLDENNUGGET_NO_PROTECTIVE_BACKUP") == "1"
-            if raw_sparse:
-                # Kill switch: straight raw sparse pass, no protective backup at
-                # any phase. The whole Phase 0 is skipped — no live backup, no
-                # cache, no PosterBoard delivery. Flip everything below to the
-                # no-protection path.
-                log_warn("GOLDENNUGGET_NO_PROTECTIVE_BACKUP=1 — raw sparse: "
-                         "skipping Phase 0 protective backup entirely "
-                         "(no data protection)")
-                self._protective_backup_skipped = True
             partially_supported = self.get_current_device_partially_supported()
-            should_prepare = partially_supported and not raw_sparse
+            should_prepare = partially_supported
             if should_prepare:
                 self._report_operation_stage("backup")
                 # A storage failure stops the apply. Continuing would reach the
@@ -900,12 +875,9 @@ class DeviceManager:
             #    targeted PosterBoard-only backup runs as the fallback.
             #  - iOS 26.x: no Phase 0 at all, so this targeted backup IS the
             #    delivery channel — tiny and fast, no full device backup.
-            if needs_posterboard and not pb_from_cache and not raw_sparse:
-                if os.environ.get("GOLDENNUGGET_SKIP_PB_BACKUP"):
-                    log_warn("GOLDENNUGGET_SKIP_PB_BACKUP=1 set; skipping PosterBoard DB fetch")
-                else:
-                    self._report_operation_stage("backup", "wallpaper")
-                    await self._backup_posterboard_database(update_label, force=True)
+            if needs_posterboard and not pb_from_cache:
+                self._report_operation_stage("backup", "wallpaper")
+                await self._backup_posterboard_database(update_label, force=True)
 
             self._apply_hotload_daemon_forcing()
 
@@ -921,7 +893,6 @@ class DeviceManager:
                 templates=tweaks[TweakID.Templates].templates,
                 prepared_backup_root=prepared_root,
                 prompt_choice=prompt_choice,
-                skip_protective_backup=self._protective_backup_skipped,
             )
             # Record what just got applied so a later "unchanged tweaks +
             # added wallpapers only" apply can skip the Phase 2 sparse pass.
@@ -1035,7 +1006,7 @@ Returns (PreparedBackup, posterboard_db_ok). When the PosterBoard
             Returns False (so the legacy separate backup still runs) when the
             container is missing from the backup or the DB is unusable.
             """
-            if not needs_posterboard or os.environ.get("GOLDENNUGGET_SKIP_PB_BACKUP"):
+            if not needs_posterboard:
                 return True
             import tempfile as _tempfile
             pb = tweaks[TweakID.PosterBoard]
@@ -1065,11 +1036,11 @@ Returns (PreparedBackup, posterboard_db_ok). When the PosterBoard
             """Fresh protective backup (no cache) with the PosterBoard container
             riding along whenever wallpapers are about to be applied.
 
-            When the AFC media channel is enabled (``use_afc_media`` pref,
-            off via ``GOLDENNUGGET_NO_AFC_MEDIA=1``), photos/videos are pulled
-            over AFC in parallel with the mobilebackup2 backup; the backup then
-            carries only the non-media protective scope. Either way the media
-            dir is recorded on the PreparedBackup so Phase 3 pushes it back.
+            When the AFC media channel is enabled (``use_afc_media`` pref),
+            photos/videos are pulled over AFC in parallel with the mobilebackup2
+            backup; the backup then carries only the non-media protective scope.
+            Either way the media dir is recorded on the PreparedBackup so Phase
+            3 pushes it back.
             """
             # Persistent, one directory per run. Once Phase 2 wipes the device
             # this backup is the ONLY copy of the user's photos, Apple ID and
@@ -1077,7 +1048,7 @@ Returns (PreparedBackup, posterboard_db_ok). When the PosterBoard
             # a temp leftover. A fresh directory per run also means a failed
             # backup cannot damage the previous run's copy.
             backup_root = new_protective_backup_dir(udid)
-            use_afc_media = afc_media_enabled(self.pref_manager.use_afc_media)
+            use_afc_media = self.pref_manager.use_afc_media
             update_label(QCoreApplication.tr("Backing up device..."))
             # include_keychain is left None (auto) so it follows the device's
             # live encryption state — one less round-trip before the backup.
@@ -1110,8 +1081,7 @@ Returns (PreparedBackup, posterboard_db_ok). When the PosterBoard
                 return prepared, False
             return prepared, _register_pb_db(backup_root)
 
-        cache_enabled = (self.pref_manager.use_backup_cache
-                         and not os.environ.get("GOLDENNUGGET_NO_BACKUP_CACHE"))
+        cache_enabled = self.pref_manager.use_backup_cache
 
         async with lockdown_session(udid) as lc:
             if needs_posterboard and await is_backup_encrypted(lc):
@@ -1128,7 +1098,7 @@ Returns (PreparedBackup, posterboard_db_ok). When the PosterBoard
                 return await _live_backup(lc)
 
             # --- EXPERIMENTAL cache path ---
-            use_afc_media = afc_media_enabled(self.pref_manager.use_afc_media)
+            use_afc_media = self.pref_manager.use_afc_media
             encrypted = await is_backup_encrypted(lc)
             self._known_backup_encryption = encrypted
             manifest_password = ""
@@ -1174,8 +1144,7 @@ Returns (PreparedBackup, posterboard_db_ok). When the PosterBoard
         udid = self.get_current_device_udid()
         if not udid:
             raise NuggetException("No device selected.")
-        cache_enabled = (self.pref_manager.use_backup_cache
-                         and not os.environ.get("GOLDENNUGGET_NO_BACKUP_CACHE"))
+        cache_enabled = self.pref_manager.use_backup_cache
         if not cache_enabled:
             raise NuggetException(
                 "The backup cache is disabled. Enable 'Use Fast Backup Cache "
@@ -1185,7 +1154,7 @@ Returns (PreparedBackup, posterboard_db_ok). When the PosterBoard
         from src.restore.protective import ProtectiveBackupCache, is_backup_encrypted
         from src.utils.async_retry import async_retry
 
-        use_afc_media = afc_media_enabled(self.pref_manager.use_afc_media)
+        use_afc_media = self.pref_manager.use_afc_media
 
         async def _attempt_refresh() -> str:
             async with lockdown_session(udid) as lc:

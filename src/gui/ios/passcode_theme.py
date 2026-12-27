@@ -12,8 +12,6 @@ write thread and every decision (which theme, which options, which device).
 """
 
 
-from __future__ import annotations
-
 import asyncio
 import logging
 import os
@@ -22,7 +20,6 @@ from typing import Optional
 
 from PySide6.QtCore import Property, QCoreApplication, QObject, QThread, Signal, Slot
 from PySide6.QtWidgets import QFileDialog, QMessageBox
-
 from simpleidevice.exceptions import (
     FatalPairingError,
     NotPairedError,
@@ -30,11 +27,12 @@ from simpleidevice.exceptions import (
     PasswordRequiredError,
     UserDeniedPairingError,
 )
-from awesomeui.liquid.controls import PAGE_BOTTOM_INSET
+
 from src.devicemanagement.passcode_support import (
     current_passcode_theme_reason,
     passcode_theme_unavailable_reason,
 )
+from src.gui.liquid.controls import PAGE_BOTTOM_INSET
 from src.gui.qml_support import QmlPage
 
 # NOTE: ``src.airlift`` and ``src.devicemanagement.session`` are imported lazily

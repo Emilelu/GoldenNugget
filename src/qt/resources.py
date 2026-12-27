@@ -9,8 +9,6 @@ binary ``.rcc`` now and :func:`ensure_resources` maps it through
 ``resources_rc.py`` is still honoured when the binary is absent, so an old
 checkout (or a build whose PySide6 ships no ``rcc`` tool) keeps working.
 """
-from __future__ import annotations
-
 import logging
 from pathlib import Path
 

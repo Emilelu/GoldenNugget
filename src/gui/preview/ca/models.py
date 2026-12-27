@@ -5,8 +5,6 @@ dataclass with optional fields -- the parser keeps one shape per kind and the
 renderer branches on ``Layer.type`` just like the TSX renderers do.
 """
 
-from __future__ import annotations
-
 from collections.abc import Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field

@@ -9,12 +9,9 @@ the daemon announced (version=1, deviceType=0, protocolVersion=1).
 
 AirLift sync is therefore macOS-only for the token path -- on any other
 platform there is no Apple runtime that can speak Grappa.  A table of
-*authentic* CoreFP tokens for exactly the (1,0,1) combo is kept available so a
-developer can probe whether some daemon accepts a static token via the
-GOLDENNUGGET_ATC_GRAPPA env override (see airlift/__init__.py).
+*authentic* CoreFP tokens for exactly the (1,0,1) combo is kept as the
+fallback on platforms without the private frameworks.
 """
-from __future__ import annotations
-
 import ctypes
 import logging
 import sys

@@ -1,6 +1,6 @@
 from collections.abc import Mapping
 
-# PEP 810: defer operation-only dependencies on Python 3.15+; eager on older Python.
+# PEP 810: defer operation-only dependencies (Python 3.15+).
 __lazy_modules__ = (
     "src.tweaks.status_bar.status_bar_c.status_setter",
 )
@@ -185,7 +185,7 @@ class PresetManager:
                 meta["created_at"] = existing_meta["created_at"]
 
             data["metadata"] = meta
-            file_path = self.get_preset_path(name)
+            file_path = self.repository.write_path(name)
             stamp_preset_version(data, preserve=True)
             from src.controllers.autosave_store import write_autosave
             try:
@@ -233,14 +233,13 @@ class PresetManager:
 
     ## EXPORT / IMPORT
     def export_preset(self, name: str, export_path: str,
-                      include: Optional[list] = None, portable: bool = False,
+                      include: Optional[list] = None,
                       fmt: Optional[str] = None) -> bool:
         """Export a preset in the requested format.
 
         ``fmt`` is one of :data:`preset_format.FORMATS`; when omitted the
         destination extension decides (``.gnmpreset`` -> merged archive,
-        ``.yaml`` -> raw v3, ``.json`` -> legacy v2, ``.gnpreset`` -> the old
-        portable bundle). ``portable`` keeps the old CLI flag working.
+        ``.yaml`` -> raw v3).
         ``include`` optionally limits the export to a subset of tweaks.
         """
         self.last_transfer_error = ""
@@ -258,11 +257,9 @@ class PresetManager:
                 data = self._filter_export(data, include)
 
             fmt = fmt or preset_files.format_for_path(export_path)
-            if portable:
-                fmt = preset_files.FORMAT_BUNDLE
-            if fmt in (preset_files.FORMAT_MERGED, preset_files.FORMAT_BUNDLE):
+            if fmt == preset_files.FORMAT_MERGED:
                 from src.controllers.preset_bundle import export_bundle
-                export_bundle(data, export_path, merged=fmt == preset_files.FORMAT_MERGED)
+                export_bundle(data, export_path)
             else:
                 with open(export_path, "w", encoding="utf-8") as f:
                     f.write(preset_files.dumps(fmt, data))
@@ -462,6 +459,14 @@ class PresetManager:
         try:
             self._load_all_tweaks()
             hidden_names = current_hidden_tweak_names()
+            entries = dict(data.get('tweaks', {}))
+            meta = data.get('metadata') if isinstance(data.get('metadata'), dict) else {}
+            if meta.get('enabled_only') and not meta.get('partial'):
+                # Enabled-only preset: an absent tweak means disabled (the
+                # file simply stopped listing the hundreds of disabled ones).
+                for key in tweaks:
+                    if key != TweakID.PosterBoard:
+                        entries.setdefault(key.name, {"enabled": False})
             def prepare(name, tweak_data):
                 if is_retired_feature_flag(tweak_data):
                     return None
@@ -483,7 +488,7 @@ class PresetManager:
                 else:
                     self._apply_tweak(candidate, tweak_data)
                 return key, candidate
-            self.last_apply_result = apply_preset_transaction(data.get('tweaks', {}), tweaks, prepare)
+            self.last_apply_result = apply_preset_transaction(entries, tweaks, prepare)
         except Exception as exc:
             self.last_apply_result = PresetApplyResult(errors=(str(exc),))
         if not self.last_apply_result.success:

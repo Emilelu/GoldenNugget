@@ -41,8 +41,6 @@ and dates into ``datetime`` objects, which silently corrupts user text (a
 description of ``on``, a device named ``2026-01-01``). Our loader keeps the
 conservative ``true``/``false`` booleans, numbers and null only.
 """
-from __future__ import annotations
-
 import json
 import re
 from pathlib import Path
@@ -67,19 +65,16 @@ MERGED_NOTE = "Preset version 2 contains all needed."
 YAML_EXTENSIONS = (".yaml", ".yml")
 MERGED_EXTENSION = ".gnmpreset"
 JSON_EXTENSION = ".json"
-BUNDLE_EXTENSION = ".gnpreset"
 
 FORMAT_MERGED = "merged"
 FORMAT_V3 = "v3"
-FORMAT_V2 = "v2"
-FORMAT_BUNDLE = "bundle"
-FORMATS = (FORMAT_MERGED, FORMAT_V3, FORMAT_V2)
+#: Exportable formats. Legacy v2 JSON stays readable on import (and as the
+#: v2 block inside a merged preset) but is no longer an export format.
+FORMATS = (FORMAT_MERGED, FORMAT_V3)
 
 _EXTENSION_FORMATS = {
     MERGED_EXTENSION: FORMAT_MERGED,
     **{ext: FORMAT_V3 for ext in YAML_EXTENSIONS},
-    JSON_EXTENSION: FORMAT_V2,
-    BUNDLE_EXTENSION: FORMAT_BUNDLE,
 }
 
 
@@ -135,8 +130,6 @@ def default_extension(fmt: str) -> str:
     return {
         FORMAT_MERGED: MERGED_EXTENSION,
         FORMAT_V3: YAML_EXTENSIONS[0],
-        FORMAT_V2: JSON_EXTENSION,
-        FORMAT_BUNDLE: BUNDLE_EXTENSION,
     }.get(fmt, MERGED_EXTENSION)
 
 
@@ -205,21 +198,47 @@ def v2_data(data: dict) -> dict:
     return _ordered(out)
 
 
+def _v2_text(data: dict) -> str:
+    """The legacy v2 JSON block carried inside a merged preset."""
+    return json.dumps(v2_data(data), ensure_ascii=False, indent=2)
+
+
+def only_enabled(data: dict) -> dict:
+    """A copy of *data* carrying only enabled tweaks, marked ``enabled_only``.
+
+    Disabled entries are the overwhelming bulk of a serialized preset (hundreds
+    of tweaks, a handful enabled), so they are left out of written v3 files.
+    The marker tells the loader that an absent tweak means "disabled" rather
+    than "leave untouched" (partial exports keep their old meaning).
+    """
+    out = dict(data)
+    tweaks = data.get("tweaks")
+    if isinstance(tweaks, dict):
+        out["tweaks"] = {
+            name: entry for name, entry in tweaks.items()
+            if isinstance(entry, dict) and entry.get("enabled")
+        }
+    meta = dict(out.get("metadata") or {})
+    meta["enabled_only"] = True
+    out["metadata"] = meta
+    return out
+
+
 def dumps(fmt: str, data: dict) -> str:
-    """Serialize *data* into the requested textual format."""
+    """Serialize *data* into the requested exportable format."""
     if fmt == FORMAT_V3:
+        data = only_enabled(data)
         header = build_header(data)
         validate_header(header)
         return _yaml_text({HEADER_KEY: header, **data})
-    if fmt == FORMAT_V2:
-        return json.dumps(v2_data(data), ensure_ascii=False, indent=2)
     if fmt == FORMAT_MERGED:
+        data = only_enabled(data)
         header = build_header(data, includes=f"{CURRENT_VERSION},{LEGACY_VERSION}")
         validate_header(header, merged=True)
         merged = {
             HEADER_KEY: header,
             V3_KEY: dumps(FORMAT_V3, data),
-            V2_KEY: dumps(FORMAT_V2, data),
+            V2_KEY: _v2_text(data),
             MERGED_NOTE_KEY: MERGED_NOTE,
         }
         return _yaml_text(merged)
@@ -247,9 +266,10 @@ def parse(text: str) -> dict:
     if text.lstrip().startswith("PK"):
         raise PresetFormatError("Portable preset archives are not text presets.")
     # JSON is a YAML subset, so a JSON preset parses through the YAML scanner
-    # too — at ~15x the cost of ``json``. Autosaves are 50+ KB JSON files read
-    # on every launch, so parse those directly and keep the YAML resolver out
-    # of numeric/string typing. Header-carrying (v3+) documents fall through.
+    # too — at ~15x the cost of ``json``. Legacy JSON autosaves are 50+ KB
+    # files read on every launch, so parse those directly and keep the YAML
+    # resolver out of numeric/string typing. Header-carrying (v3+) documents
+    # fall through.
     if text.lstrip().startswith("{"):
         try:
             as_json = json.loads(text)

@@ -7,8 +7,6 @@ match the TSX ``getElementsByTagNameNS`` scans, which is exactly how the real
 Apple ```.tendies`` files are tokenised.
 """
 
-from __future__ import annotations
-
 import math
 import re
 import xml.etree.ElementTree as ET

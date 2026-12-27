@@ -20,8 +20,6 @@ a PNG/JPG frame instead of failing. Decoded previews are cached on disk next
 to the wallpaper preview cache so repeat opens are instant.
 """
 
-from __future__ import annotations
-
 import hashlib
 import os
 import re
@@ -176,6 +174,7 @@ def decode_image_bytes(data: bytes):
 
     try:
         import io
+
         from PIL import Image
         with Image.open(io.BytesIO(data)) as pil_img:
             rgb = pil_img.convert("RGB")

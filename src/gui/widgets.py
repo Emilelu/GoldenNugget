@@ -1,20 +1,20 @@
-"""GoldenNugget's theme adapter for the shared awesomeUI controls.
+"""GoldenNugget's theme adapter for the bundled GUI controls.
 
-Keep application settings and theme ownership here; implementations live in awesomeui.
+Keep application settings and theme ownership here; implementations live in src.gui.liquid.
 """
 from PySide6.QtCore import QTimer
 
-from awesomeui import configure_theme
+from src.gui.liquid.theme import configure_theme
 from src.gui.theme import ColorThemeManager, t, theme_pixmap
 from src.gui.theme.theme_manager import connect_visible_theme
 
 configure_theme(manager=ColorThemeManager.instance, stylesheet=t,
                 pixmap=theme_pixmap, connect=connect_visible_theme)
 
-from awesomeui.controls import (
+from src.gui.liquid.base_controls import (
     IOSCollapsibleSection as _CollapsibleSection,
 )
-from awesomeui.controls import (
+from src.gui.liquid.base_controls import (
     IOSSearchField as _SearchField,
 )
 

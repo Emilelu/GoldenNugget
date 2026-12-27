@@ -5,8 +5,6 @@ own. They are installed once at GUI startup and used only when a user imports
 a wallpaper/template from the app.
 """
 
-from __future__ import annotations
-
 from PySide6 import QtWidgets
 from PySide6.QtCore import QCoreApplication
 

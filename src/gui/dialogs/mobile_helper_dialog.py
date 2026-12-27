@@ -19,8 +19,6 @@ pairing file **at launch** — send it while the app is closed, then reopen it.
 """
 
 
-from __future__ import annotations
-
 import asyncio
 import json
 import os
@@ -44,9 +42,9 @@ from PySide6.QtWidgets import (
     QProgressDialog,
 )
 
-from awesomeui.liquid.controls import PAGE_BOTTOM_INSET
 from src.devicemanagement import mobile_helper as mh
 from src.exceptions.nugget_exception import NuggetException
+from src.gui.liquid.controls import PAGE_BOTTOM_INSET
 from src.gui.qml_support import QmlPage
 from src.gui.theme import ColorThemeManager
 from src.utils.paths import app_data_dir

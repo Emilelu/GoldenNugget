@@ -10,8 +10,6 @@ release nobody asked for. Run this after PyInstaller:
     python tools/check_bundle_no_webengine.py [dist-dir]
 """
 
-from __future__ import annotations
-
 import os
 import sys
 from collections.abc import Sequence

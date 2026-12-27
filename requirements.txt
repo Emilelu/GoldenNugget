@@ -1,29 +1,11 @@
 certifi
-# Version-3 presets are YAML. 6.0.4 is the first release with CPython 3.15
-# wheels; older legacy hosts can still build 6.0.3 on Python 3.8/3.9.
-PyYAML==6.0.4; python_version >= '3.10'
-PyYAML==6.0.3; python_version < '3.10'
-# Essentials only on Windows and Linux: every Qt module the app imports
-# (Core, Gui, Widgets, Network, Svg, Qml, Quick, QuickWidgets, Test) lives
-# there in PySide6 6.12. The full PySide6
-# meta-package additionally installs Addons, WebEngine and PDF, which bloat
-# the build environment and can leak their QML plugins (and WebEngine's
-# 195 MB libQt6WebEngineCore.so) into the frozen bundle.
-# macOS keeps the `PySide6` name because its CI installs a source-built
-# monolithic wheel with that distribution name; that wheel contains no
-# WebEngine, and tools/check_bundle_no_webengine.py fails the build if one
-# ever shows up.
-PySide6-Essentials==6.12.0; sys_platform != 'darwin'
-PySide6==6.12.0; sys_platform == 'darwin'
+PyYAML==6.0.4
+PySide6-Essentials==6.12.0
 PyInstaller==6.22.1
 av==19.1.0
 Pillow==13.0.0
 numpy==2.5.5
 pillow-heif==1.7.0; sys_platform == 'linux'
-# Status bar override structs are built via cffi (the generated
-# status_bar_c module imports _cffi_backend); required at runtime.
 cffi>=1.17.0
 requests
-# Device engine: the PyPI wheel bundles the native libimobiledevice fork
-# (simpleidevice/_lib) and its shared libplist for every supported platform.
-simpleidevice==1.4.1
+simpleidevice

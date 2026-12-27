@@ -23,8 +23,6 @@ Usage
     python tools/fw_accessor_pairs.py <old-cache> <new-cache> \
         --image SpringBoardFoundation --diff-out docs/data/pairs_new.txt
 """
-from __future__ import annotations
-
 import argparse
 import os
 import re

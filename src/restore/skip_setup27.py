@@ -1,6 +1,4 @@
-from __future__ import annotations
-
-# PEP 810: defer operation-only dependencies on Python 3.15+; eager on older Python.
+# PEP 810: defer operation-only dependencies (Python 3.15+).
 __lazy_modules__ = (
     "simpleidevice.ca",
     "simpleidevice.lockdown",
@@ -17,6 +15,7 @@ from simpleidevice.ca import create_keybag_file
 from simpleidevice.exceptions import ConnectionTerminatedError
 from simpleidevice.lockdown import LockdownClient
 from simpleidevice.services.mobile_config import MobileConfigService
+
 from src.devicemanagement.progress_status import OperationStatus
 from src.devicemanagement.session import lockdown_session
 from src.exceptions.device_errors import is_device_lock_required_error

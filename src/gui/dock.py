@@ -5,8 +5,6 @@ object owns the fixed entry order, hidden-feature gating, popups and navigation,
 and keeps the small method surface the window and experience call.
 """
 
-from __future__ import annotations
-
 import json
 import sys
 from pathlib import Path

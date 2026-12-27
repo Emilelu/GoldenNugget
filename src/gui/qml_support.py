@@ -9,8 +9,6 @@ Nothing here decides behavior: models and controllers stay in their own
 modules, Qt-free where the architecture requires it.
 """
 
-from __future__ import annotations
-
 import os
 import sys
 import urllib.parse

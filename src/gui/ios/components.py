@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from awesomeui.controls import (
+from src.gui.liquid.base_controls import (
     IOSSearchEmpty,
     IOSSectionHeader,
     IOSSegmentedFilter,
@@ -37,7 +37,7 @@ from awesomeui.controls import (
     IOSValueRow,
     _auto_retheme,
 )
-from awesomeui.liquid.controls import LiquidCard, LiquidSwitch
+from src.gui.liquid.controls import LiquidCard, LiquidSwitch
 from src.gui.ios.risk_panel import _RiskController
 from src.gui.qml_support import QmlPage
 from src.gui.theme import ColorThemeManager, t, theme_pixmap
@@ -242,30 +242,19 @@ class NumberInputDialog(QDialog):
 class _SummaryController(QObject):
     changed = Signal()
 
-    def __init__(self, title, lines, muted, confirm_text, extra_text,
-                 acknowledge_text, has_details, has_preview,
-                 risk_controller=None, details_callback=None,
-                 preview_callback=None, parent=None):
+    def __init__(self, title, lines, muted, confirm_text,
+                 acknowledge_text,
+                 risk_controller=None, parent=None):
         super().__init__(parent)
         self._title = title
         self._lines = list(lines)
         self._muted = muted
         self._confirm_text = confirm_text or QCoreApplication.translate(
             "IOSSummaryDialog", "Confirm")
-        self._cancel_text = QCoreApplication.translate("IOSSummaryDialog", "Cancel")
-        self._extra_text = extra_text
         self._acknowledge_text = acknowledge_text
-        self._has_details = has_details
-        self._has_preview = has_preview
         self._risk_controller = risk_controller
-        self._details_callback = details_callback
-        self._preview_callback = preview_callback
-        self._details_text = QCoreApplication.translate("ApplyPreview", "View changes")
-        self._preview_text = QCoreApplication.translate("DeviceTwin", "Preview on iPhone")
         self._confirm_enabled = not acknowledge_text
         self._confirmed = False
-        self._cancelled = False
-        self._extra = False
 
     @Property(str, notify=changed)
     def title(self):
@@ -284,36 +273,12 @@ class _SummaryController(QObject):
         return self._confirm_text
 
     @Property(str, notify=changed)
-    def cancelText(self):
-        return self._cancel_text
-
-    @Property(str, notify=changed)
-    def extraText(self):
-        return self._extra_text
-
-    @Property(str, notify=changed)
     def acknowledgeText(self):
         return self._acknowledge_text
 
     @Property(bool, notify=changed)
-    def hasDetails(self):
-        return self._has_details
-
-    @Property(bool, notify=changed)
-    def hasPreview(self):
-        return self._has_preview
-
-    @Property(bool, notify=changed)
     def hasRisk(self):
         return self._risk_controller is not None
-
-    @Property(str, notify=changed)
-    def detailsText(self):
-        return self._details_text
-
-    @Property(str, notify=changed)
-    def previewText(self):
-        return self._preview_text
 
     @Property(bool, notify=changed)
     def confirmEnabled(self):
@@ -329,25 +294,6 @@ class _SummaryController(QObject):
         self._confirmed = True
         self.changed.emit()
 
-    @Slot()
-    def cancel(self):
-        self._cancelled = True
-        self.changed.emit()
-
-    @Slot()
-    def chooseExtra(self):
-        self._extra = True
-        self.changed.emit()
-
-    @Slot()
-    def showDetails(self):
-        if self._details_callback is not None:
-            self._details_callback(self)
-
-    @Slot()
-    def showPreview(self):
-        if self._preview_callback is not None:
-            self._preview_callback(self)
 
 
 class _SummaryContent(QmlPage):
@@ -374,25 +320,19 @@ class IOSSummaryDialog:
     """Pre-apply summary shown inside the bottom card.
 
     ``exec()`` shows the summary in the shared bottom card (modal, via a local
-    event loop) and returns 1 when the user confirms, 0 when cancelled,
-    or ``extra_result`` (default 2) when the extra button (e.g. "Update
-    Cache") is clicked.
+    event loop) and returns 1 when the user confirms, 0 when cancelled
+    (Escape / the card's Close button).
     """
     def __init__(self, title: str, lines: list[str], muted: str = "",
-                 confirm_text: str = "", extra_button: str = "",
-                 extra_result: int = 2, parent=None, details_callback=None,
+                 confirm_text: str = "", parent=None,
                  risk_controller=None, acknowledge_text: str = "",
-                 preview_callback=None, window=None):
+                 window=None):
         self._title = title
-        self._extra_result = extra_result
         self._window = window or parent
         self._controller = _SummaryController(
-            title, lines, muted, confirm_text, extra_button,
-            acknowledge_text, details_callback is not None,
-            preview_callback is not None,
-            risk_controller=risk_controller,
-            details_callback=details_callback,
-            preview_callback=preview_callback)
+            title, lines, muted, confirm_text,
+            acknowledge_text,
+            risk_controller=risk_controller)
         self._content = _SummaryContent(
             self._controller, risk_controller=risk_controller,
             window=self._window, parent=self._window)

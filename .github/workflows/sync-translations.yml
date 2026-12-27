@@ -41,7 +41,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          uv venv .tool-env --python 3.14
+          uv venv .tool-env --python 3.15
           echo "$GITHUB_WORKSPACE/.tool-env/bin" >> "$GITHUB_PATH"
           uv pip install --python .tool-env/bin/python pyside6
 

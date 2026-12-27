@@ -13,8 +13,6 @@ The widget API matches ``IOSTweaksPage``/``IOSSectionPage`` consumers:
 """
 
 
-from __future__ import annotations
-
 from PySide6.QtCore import (
     Property,
     QCoreApplication,
@@ -26,7 +24,6 @@ from PySide6.QtCore import (
 )
 from PySide6.QtWidgets import QDialog
 
-from awesomeui.liquid.controls import PAGE_BOTTOM_INSET
 from src.gui.ios.compat import device_family, is_tweak_compatible
 from src.gui.ios.nav_scroll import NavScrollSync
 from src.gui.ios.tweak_categories import (
@@ -42,6 +39,7 @@ from src.gui.ios.tweaks_model import (
     TweakListModel,
     TweakRow,
 )
+from src.gui.liquid.controls import PAGE_BOTTOM_INSET
 from src.gui.qml_support import QmlPage
 from src.gui.theme import ColorThemeManager
 from src.tweaks.hidden import current_hidden_feature_names

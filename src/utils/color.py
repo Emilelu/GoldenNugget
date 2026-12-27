@@ -7,8 +7,6 @@ from ``QColor`` at the boundary. Component values mirror ``QColor`` exactly:
 0.0-1.0.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 
 

@@ -10,8 +10,6 @@ into the page, which mutates the template/option/tweak objects and asks this
 model to refresh (or rebuild) the affected rows.
 """
 
-from __future__ import annotations
-
 from PySide6.QtCore import QAbstractListModel, QModelIndex, Qt
 
 # Row kinds.

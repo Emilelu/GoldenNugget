@@ -2,7 +2,7 @@
 // venv it fails to resolve PySide6/pymobiledevice3 and drowns the workspace in
 // false "reportMissingImports" errors.
 {
-  "include": ["src", "awesomeui"],
+  "include": ["src"],
   "exclude": [".venv", "**/__pycache__"],
   "venvPath": ".",
   "venv": ".venv",

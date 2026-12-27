@@ -1,5 +1,5 @@
 // Liquid Glass card surface: the QML port of the QtWidgets LiquidCard paint
-// (awesomeui/liquid/controls.py). It reproduces the translucent tint, the
+// (src/gui/liquid/controls.py). It reproduces the translucent tint, the
 // top-down sheen, the diagonal rim and the pointer-following specular
 // reflection, so the migrated Home cards keep the look the widgets had.
 //
@@ -52,7 +52,7 @@ Item {
 
     // The specular tint keeps the accent hue but caps its luma (Rec. 709) at
     // the weight of the shipped blue accent, so light presets do not wash the
-    // dark glass out. Mirrors _highlight_tint() in awesomeui/liquid/controls.py.
+    // dark glass out. Mirrors _highlight_tint() in src/gui/liquid/controls.py.
     function _highlightTint(color) {
         var luma = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b
         var cap = 110 / 255

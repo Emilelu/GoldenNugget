@@ -16,8 +16,6 @@ while the lockdown service is queried. The view is
 """
 
 
-from __future__ import annotations
-
 import asyncio
 import hashlib
 import json
@@ -80,6 +78,7 @@ class FetchAppsThread(QThread):
 
     async def _fetch(self) -> list[dict]:
         from simpleidevice.services.installation_proxy import InstallationProxyService
+
         from src.devicemanagement.session import lockdown_session
         async with lockdown_session(self.udid) as lockdown:
             async with InstallationProxyService(lockdown=lockdown) as ip:
@@ -102,6 +101,7 @@ class FetchAppsThread(QThread):
         from contextlib import AsyncExitStack
 
         from simpleidevice.services.springboard import SpringBoardServicesService
+
         from src.devicemanagement.session import lockdown_session
         cache = cache_dir() / "AppIcons" / hashlib.sha256(self.udid.encode()).hexdigest()
         try:

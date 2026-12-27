@@ -34,12 +34,9 @@ Device/build gate: only physical iPhones are supported; verified builds are
 listed in :data:`TESTED_BUILDS`. Everything else is warned about but not blocked.
 """
 
-from __future__ import annotations
-
 import asyncio
 import io
 import logging
-import os
 import plistlib
 import posixpath
 import secrets
@@ -199,17 +196,10 @@ async def _recv_prefixed(connection, endianness: str) -> bytes:
 def _grappa_candidates() -> list[bytes]:
     """Candidate “Grappa” blobs for HostInfo/RequestingSync, in order.
 
-    1. ``GOLDENNUGGET_ATC_GRAPPA`` (debug): raw hex override.
-    2. macOS: genuine token from the AirTraffic private frameworks.
-    3. Fallback: authentic CoreFP tokens (Apple's own host identity proof —
+    1. macOS: genuine token from the AirTraffic private frameworks.
+    2. Fallback: authentic CoreFP tokens (Apple's own host identity proof —
        device-agnostic; verified accepted by the ATC daemon on iOS 27).
     """
-    value = os.environ.get("GOLDENNUGGET_ATC_GRAPPA", "").strip()
-    if value:
-        try:
-            return [bytes.fromhex(value)]
-        except ValueError:
-            logger.warning("GOLDENNUGGET_ATC_GRAPPA is not valid hex, ignored")
     token = get_grappa_token()
     if token is not None:
         return [token]

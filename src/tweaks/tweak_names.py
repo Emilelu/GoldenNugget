@@ -431,3 +431,4 @@ class TweakID(Enum):
     SystemLockScreenMessaging = auto()
     HandoffAdvertisingCandidate = auto()
     SplitHWRKeyboardEnabled = auto()
+    UIKitAnimationDurationScale = auto()

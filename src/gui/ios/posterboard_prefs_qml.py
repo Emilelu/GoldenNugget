@@ -10,8 +10,6 @@ the choice/number/text/color editors use the shared bottom card.
 """
 
 
-from __future__ import annotations
-
 from copy import deepcopy
 
 from PySide6.QtCore import Property, QCoreApplication, QObject, Signal, Slot

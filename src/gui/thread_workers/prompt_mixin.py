@@ -9,8 +9,6 @@ A class using this mixin declares the signals it needs — ``request_text`` for
 :meth:`prompt_password` and ``choice_prompt`` for :meth:`prompt_user_choice` —
 and inherits ``PromptRelayMixin`` before ``QThread``.
 """
-from __future__ import annotations
-
 import queue
 
 

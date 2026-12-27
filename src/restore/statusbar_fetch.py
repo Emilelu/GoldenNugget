@@ -24,7 +24,7 @@ Runs against ``Library/SpringBoard/StatusBarOverrides.archive`` in
 comes out is byte-comparable with what we produce.
 """
 
-# PEP 810: defer operation-only dependencies on Python 3.15+; eager on older Python.
+# PEP 810: defer operation-only dependencies (Python 3.15+).
 __lazy_modules__ = (
     "simpleidevice.services.mobilebackup2",
 )
@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import Optional
 
 from simpleidevice.services.mobilebackup2 import Mobilebackup2Service
+
 from src.devicemanagement.session import lockdown_session
 from src.exceptions.nugget_exception import NuggetException
 from src.utils.async_retry import async_retry

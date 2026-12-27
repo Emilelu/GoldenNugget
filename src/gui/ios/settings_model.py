@@ -10,8 +10,6 @@ Behaviour stays in Python: the page answers the QML ``toggle``/``activate``/
 row and asks the model to repaint it.
 """
 
-from __future__ import annotations
-
 from PySide6.QtCore import Property, QAbstractListModel, QModelIndex, Qt, Signal
 
 # Row kinds.

@@ -9,16 +9,14 @@ in Python, exactly as on the Tweaks page.
 """
 
 
-from __future__ import annotations
-
 from PySide6.QtCore import Property, QCoreApplication, QObject, QTimer, Signal, Slot
 from PySide6.QtQuick import QQuickItem
 
-from awesomeui.liquid.controls import PAGE_BOTTOM_INSET
 from src.controllers.favorites import TweakFavorites
 from src.controllers.hotload import HotLoad
 from src.gui.ios.control_model import ControlIconProvider, ControlListModel
 from src.gui.ios.nav_scroll import NavScrollSync
+from src.gui.liquid.controls import PAGE_BOTTOM_INSET
 from src.gui.qml_support import QmlPage, theme_palette
 from src.gui.theme import ColorThemeManager
 from src.tweaks.daemon_descriptions import DAEMON_DESCRIPTIONS

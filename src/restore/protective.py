@@ -101,7 +101,7 @@ class PreparedBackup:
 
 # Minimum free disk space required before any device backup is started.
 # Backups can easily reach several GB (photos, app data), so filling the disk
-# mid-backup is a real hazard. Overridable via GOLDENNUGGET_MIN_FREE_GB.
+# mid-backup is a real hazard.
 #
 # PosterBoard workspaces and live protective backups use the configured
 # backup storage volume. Callers that
@@ -111,10 +111,7 @@ MIN_FREE_DISK_GB = 5.0
 
 
 def _min_free_disk_bytes() -> int:
-    try:
-        return int(float(os.environ.get("GOLDENNUGGET_MIN_FREE_GB", str(MIN_FREE_DISK_GB))) * (1024 ** 3))
-    except ValueError:
-        return int(MIN_FREE_DISK_GB * (1024 ** 3))
+    return int(MIN_FREE_DISK_GB * (1024 ** 3))
 
 
 def check_disk_space(path: str = None, min_free_bytes: int = None) -> None:

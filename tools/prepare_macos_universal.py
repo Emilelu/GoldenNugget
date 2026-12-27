@@ -1,6 +1,4 @@
 """Merge the other architecture's wheels into the host environment, fail closed."""
-from __future__ import annotations
-
 import importlib.metadata as metadata
 import platform
 import shutil

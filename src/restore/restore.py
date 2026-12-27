@@ -1,4 +1,4 @@
-# PEP 810: defer operation-only dependencies on Python 3.15+; eager on older Python.
+# PEP 810: defer operation-only dependencies (Python 3.15+).
 __lazy_modules__ = (
     "src.restore.skip_setup27",
     "simpleidevice.services.installation_proxy",
@@ -28,6 +28,7 @@ from simpleidevice.services.installation_proxy import InstallationProxyService
 from simpleidevice.services.lockdown_service import LockdownService
 from simpleidevice.services.mobilebackup2 import Mobilebackup2Service
 from simpleidevice.usbmux import wait_for_reboot
+
 from src.devicemanagement.progress_status import (
     REBOOT_WAIT_MESSAGE,
     OperationStatus,
@@ -547,6 +548,7 @@ async def recovery_lockdown_session(udid: str, progress_callback,
         MuxException,
         PasswordRequiredError,
     )
+
     from src.devicemanagement.session import lockdown_session
 
     not_ready = (
@@ -689,14 +691,11 @@ async def _restore_protective_backup(lc: LockdownClient, backup_root: str,
                     wait_control.finish()
             progress_callback(value)
 
-        # Phase 2 runs on the native simpleidevice engine unless the user
-        # turned it off or the library did not build/load.  This is the
-        # pymobiledevice3 DeviceLink replacement: the in-process C engine
-        # completes the transfer instead of stalling part-way.
-        if native_restore.disabled():
-            log_info("Phase 2: native restore disabled by "
-                     f"{native_restore.ENABLE_ENV}; using pymobiledevice3")
-        elif not native_restore.engine_status()[0]:
+        # Phase 2 runs on the native simpleidevice engine unless the library
+        # did not build/load. This is the pymobiledevice3 DeviceLink
+        # replacement: the in-process C engine completes the transfer instead
+        # of stalling part-way.
+        if not native_restore.engine_status()[0]:
             log_warn(f"Phase 2: native restore unavailable "
                      f"({native_restore.engine_status()[1]}); "
                      "using pymobiledevice3")
@@ -1594,11 +1593,8 @@ async def restore_files(files: list[FileToRestore], reboot: bool = False, lockdo
     # encrypted backups fill their rows with wrapped per-file keys, so a
     # locally injected payload would fail the Phase 2 decrypt with
     # MBErrorDomain/205 — those keep the sparse delivery).
-    # GOLDENNUGGET_PB_SPARSE=1 forces the old sparse delivery.
     pb_via_protective = (prepared_backup_root is not None
-                         and not skip_protective_backup
-                         and os.environ.get("GOLDENNUGGET_NO_PROTECTIVE_BACKUP") != "1"
-                         and os.environ.get("GOLDENNUGGET_PB_SPARSE") != "1")
+                         and not skip_protective_backup)
     inject_all = False
     if pb_via_protective:
         udid = getattr(lockdown_client, "udid", "")
@@ -1718,78 +1714,23 @@ async def restore_files(files: list[FileToRestore], reboot: bool = False, lockdo
                          device_manifest=device_manifest,
                          manifest_ios27=manifest_ios27)
 
-
-
-    if os.environ.get("GOLDENNUGGET_NO_PROTECTIVE_BACKUP") == "1":
-        # Kill switch: force the iOS 26-style apply — a single-pass sparse
-        # restore with NO three-phase restore at all (no Phase 0/1/3 backup,
-        # no security-recovery wipe). Handy for fast iteration (e.g. daemon
-        # bootloop testing). skip_setup then rides on reconnect + cloud config
-        # instead of the legacy crash_on_purpose trick.
-        skip_protective_backup = True
-        log_warn("GOLDENNUGGET_NO_PROTECTIVE_BACKUP=1 — forcing iOS 26-style "
-                 "single-pass sparse restore (no protective backups, no "
-                 "security-recovery wipe)")
-
     if device_ver >= _V("27.0"):
-        if skip_protective_backup and os.environ.get("GOLDENNUGGET_NO_PROTECTIVE_BACKUP") != "1":
-            _refuse_unverified_ios27_apply()
-        if skip_protective_backup:
-            if stage_callback:
-                stage_callback("backup", "skipped")
-                stage_callback("restore", "skipped")
-                stage_callback("media", "skipped")
-                stage_callback("tweaks", "")
-            # Raw sparse mode (GOLDENNUGGET_NO_PROTECTIVE_BACKUP=1): the iOS 27
-            # three-phase restore would trigger Apple's security-recovery erasure
-            # and restore an empty backup — exactly what bootloop-testing must
-            # avoid. Run the plain restore instead; the reboot to apply the
-            # tweaks happens inside perform_restore (reboot=True).
-            try:
-                await perform_restore(backup=back, reboot=reboot,
-                                      lockdown_client=lockdown_client,
-                                      progress_callback=progress_callback)
-            except (ConnectionTerminatedError, ssl.SSLEOFError,
-                    ConnectionAbortedError, ConnectionResetError):
-                log_info("Device disconnected during restore — expected on reboot")
-            if reboot and skip_setup:
-                if stage_callback:
-                    stage_callback("setup", "waiting")
-                await wait_for_reboot(lockdown_client.udid,
-                                      progress=progress_callback)
-                lc = await _wait_for_device(lockdown_client.udid,
-                                            progress_callback,
-                                            prompt_choice=prompt_choice,
-                                            require_unlock=True)
-                log_info("Raw sparse: skipping setup panes via MobileConfigService")
-                if stage_callback:
-                    stage_callback("setup", "settings")
-                try:
-                    await skip_all_setup27(lc, lockdown_client.udid,
-                                           supervised=supervised,
-                                           organization_name=organization_name,
-                                           progress_callback=progress_callback)
-                except OperationNotSupported as error:
-                    log_warn(f"Skip-setup is unavailable on this build "
-                             f"({error}); continuing without it")
-                progress_callback(95)
-        else:
-            # iOS 27 era: three-phase protective backup + restore
-            await _restore_ios27(back, reboot, lockdown_client, progress_callback,
-                                 backup_password=backup_password,
-                                 prepared_backup_root=prepared_backup_root,
-                                 inject_files=inject_files,
-                                 live_paths=sparse_delivered,
-                                 skip_setup=skip_setup,
-                                 skip_protective_backup=skip_protective_backup,
-                                 include_keychain=include_keychain,
-                                 include_permission_state=include_permission_state,
-                                 prompt_choice=prompt_choice,
-                                 afc_media=afc_media,
-                                 merge_phases=merge_phases,
-                                 supervised=supervised,
-                                 organization_name=organization_name,
-                                 stage_callback=stage_callback)
+        # iOS 27 era: three-phase protective backup + restore
+        await _restore_ios27(back, reboot, lockdown_client, progress_callback,
+                             backup_password=backup_password,
+                             prepared_backup_root=prepared_backup_root,
+                             inject_files=inject_files,
+                             live_paths=sparse_delivered,
+                             skip_setup=skip_setup,
+                             skip_protective_backup=skip_protective_backup,
+                             include_keychain=include_keychain,
+                             include_permission_state=include_permission_state,
+                             prompt_choice=prompt_choice,
+                             afc_media=afc_media,
+                             merge_phases=merge_phases,
+                             supervised=supervised,
+                             organization_name=organization_name,
+                             stage_callback=stage_callback)
     else:
         # iOS 26.x: plain sparse restore — no security recovery wipe,
         # no protective backup needed.  When all files use the path-traversal

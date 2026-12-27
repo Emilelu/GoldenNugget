@@ -6,7 +6,7 @@ exists inside the file itself — container-type tendies, or HEIC-only art on a
 platform without a HEIF plugin — a matching catalog preview (already cached
 by the PosterBoard cards, or fetched in the background) is shown instead.
 
-``PhoneFrame`` is a QtWidgets widget (vendored awesomeUI), so the dialog stays
+``PhoneFrame`` is a QtWidgets widget (bundled in ``src.gui.liquid``), so the dialog stays
 a ``QDialog`` host with the frame as a native child; the chrome around it
 (hint, Light/Dark variant and Close buttons) is drawn by
 ``tendie_preview.qml``.

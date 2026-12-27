@@ -54,7 +54,7 @@ Presets:
   GoldenNugget preset save NAME [--description ...] [--tags a,b]
   GoldenNugget preset load NAME [--no-save]
   GoldenNugget preset delete NAME
-  GoldenNugget preset export NAME [--out PATH] [--include ID,...] [--portable]
+  GoldenNugget preset export NAME [--out PATH] [--include ID,...]
   GoldenNugget preset import PATH [--name NEW]
 
 Safety rules (HotLoad):

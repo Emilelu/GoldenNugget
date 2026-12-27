@@ -590,7 +590,7 @@ class MainWindow(QtWidgets.QMainWindow, DeviceBarMixin, SettingsMixin,
 
     def _apply_global_stylesheet(self):
         """Re-apply the global stylesheet using the current color theme."""
-        from awesomeui.liquid.overlay import liquid_overlay_css
+        from src.gui.liquid.overlay import liquid_overlay_css
         # One stylesheet for the whole window: the base template plus the
         # liquid overlay (inputs/scrollbars/sliders). Composing them here keeps
         # the tree polished once — a second setStyleSheet after startup would

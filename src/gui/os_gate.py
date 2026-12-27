@@ -5,10 +5,7 @@ universal2 wheel floor) and glibc 2.34+ (the manylinux_2_34 build
 container). On an older host Qt may import fine but crash later inside the
 platform plugin, so the gate runs BEFORE PySide6 loads and reports through
 a plain tkinter window — the one toolkit guaranteed to be in the bundle.
-
-GOLDENNUGGET_ALLOW_UNSUPPORTED_OS=1 skips the check (CI/headless).
 """
-import os
 import platform
 
 _REQUIREMENTS = {
@@ -20,8 +17,6 @@ _REQUIREMENTS = {
 
 def unsupported_reason() -> str | None:
     """Short reason the host OS is unsupported, or None when supported."""
-    if os.environ.get("GOLDENNUGGET_ALLOW_UNSUPPORTED_OS") == "1":
-        return None
     system = platform.system()
     if system == "Windows":
         # platform.version() is "10.0.19045" — the last part is the build.

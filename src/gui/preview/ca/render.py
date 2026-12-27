@@ -15,8 +15,6 @@ Fidelity notes (deliberate, matching the user's request not to over-engineer):
 * gyro parallax (``wallpaperParallaxGroups``) is parsed but not rendered.
 """
 
-from __future__ import annotations
-
 import copy as _copy
 import math
 from collections import OrderedDict

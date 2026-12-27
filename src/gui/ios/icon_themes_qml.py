@@ -9,8 +9,6 @@ slots the QML buttons call.
 """
 
 
-from __future__ import annotations
-
 import os
 import sys
 import urllib.parse

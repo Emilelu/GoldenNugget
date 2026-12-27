@@ -5,8 +5,6 @@ The rows are drawn by the shared QML tweak list (see
 the lazy-build API the main window expects.
 """
 
-from __future__ import annotations
-
 from src.gui.ios.tweaks_qml import QmlTweaksContent
 from src.tweaks.registry import Section
 

@@ -1,6 +1,6 @@
 // Liquid action pill: dark glass with an accent wash, an accent icon and the
 // signature edge that bulges toward the pointer. Port of
-// LiquidActionButton.paint_home_action from awesomeui/liquid/controls.py.
+// LiquidActionButton.paint_home_action from src/gui/liquid/controls.py.
 
 import QtQuick
 
@@ -17,6 +17,12 @@ Item {
     readonly property color cardColor: themePalette.card
     readonly property color textColor: themePalette.text
     readonly property bool hovered: mouse.containsMouse && !hoverLocked && enabled
+    // Room around the pill for the hover bulge (up to 32px) to spill outside
+    // the button's own rect — the old widget version painted the bulge
+    // through a window-level copy raised above the siblings for exactly
+    // this. The canvas is oversized by this much on every side; layout and
+    // the MouseArea stay on the pill's own rect.
+    readonly property real overflow: 40
 
     implicitHeight: 44
     opacity: enabled ? 1 : 0.4
@@ -37,7 +43,10 @@ Item {
 
     Canvas {
         id: canvas
-        anchors.fill: parent
+        x: -root.overflow
+        y: -root.overflow
+        width: root.width + 2 * root.overflow
+        height: root.height + 2 * root.overflow
 
         property real hover: root.hover
         property real pointerX: root.pointerX
@@ -50,6 +59,8 @@ Item {
         onPointerYChanged: requestPaint()
         onAccentColorChanged: requestPaint()
         onCardColorChanged: requestPaint()
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
 
         function rgba(color, alpha) {
             return "rgba(" + Math.round(color.r * 255) + ","
@@ -60,12 +71,13 @@ Item {
         onPaint: {
             const ctx = getContext("2d")
             ctx.clearRect(0, 0, canvas.width, canvas.height)
-            const inset = 4
+            const inset = 4 + root.overflow
             const left = inset, top = inset
             const right = width - inset, bottom = height - inset
             const corner = 15
             const hover = canvas.hover
-            const px = canvas.pointerX, py = canvas.pointerY
+            const px = canvas.pointerX + root.overflow
+            const py = canvas.pointerY + root.overflow
             const radius = Math.min(90, Math.max(34, width * 0.18))
 
             function side(sx, sy, ex, ey, nx, ny) {

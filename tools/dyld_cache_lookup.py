@@ -50,8 +50,6 @@ attributes fine; DisplayAndBrightnessSettings is not, and comes back ``<?>``.)
 A plain byte scan is the right primitive here; ``imagesText`` is only used to
 put a name on a hit, and a missing name never invalidates the hit itself.
 """
-from __future__ import annotations
-
 import argparse
 import struct
 from pathlib import Path

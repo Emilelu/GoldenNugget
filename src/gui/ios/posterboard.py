@@ -26,7 +26,7 @@ from PySide6.QtCore import (
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
-from awesomeui.liquid.controls import PAGE_BOTTOM_INSET
+from src.gui.liquid.controls import PAGE_BOTTOM_INSET
 from src.gui.ios.control_model import ControlIconProvider
 from src.gui.ios.posterboard_prefs_qml import PosterPrefsContent
 from src.gui.ios.posterboard_qml import (

@@ -146,7 +146,17 @@ Item {
     Rectangle {
         id: card
         width: Math.round(parent.width * 0.75)
-        height: Math.round(parent.height * 0.75)
+        // Content that asks for it (fitHeight, e.g. the apply summary) sizes
+        // the card to its own height instead of the fixed 75%; other content
+        // keeps the full-height sheet it expects. +80 covers the card's own
+        // margins (20 top/bottom), header row and spacing.
+        readonly property bool fitToContent: root.contentItem !== null
+            && root.contentItem.fitHeight === true
+        height: fitToContent
+            ? Math.min(Math.round(parent.height * 0.75),
+                       Math.round(root.contentItem.implicitHeight) + 80)
+            : Math.round(parent.height * 0.75)
+        clip: true
         color: themePalette.card
         border.color: themePalette.border
         radius: 16

@@ -1,6 +1,6 @@
 // Pre-apply summary content for the bottom card.
 // Context: summaryController, [riskController], themePalette.
-// Emits: done(int) — 1 = confirm, 0 = cancel, 2 = extra (e.g. update cache).
+// Emits: done(int) — 1 = confirm, 0 = cancel (Escape; the card's Close does the same).
 
 import QtQuick
 import QtQuick.Controls
@@ -8,12 +8,21 @@ import QtQuick.Layouts
 
 Rectangle {
     id: root
-    color: themePalette.bg
+    color: "transparent"
 
     property bool inCard: false
+    // Ask the bottom card to size its height to this content instead of
+    // covering 75% of the window (which left a big empty "chin" above the
+    // confirm button whenever the summary was short).
+    property bool fitHeight: true
     signal done(int result)
 
+    // The bottom card sizes itself from this; an anchored layout does not
+    // propagate an implicit height to its parent on its own.
+    implicitHeight: mainColumn.implicitHeight
+
     ColumnLayout {
+        id: mainColumn
         anchors.fill: parent
         anchors.leftMargin: inCard ? 0 : 24
         anchors.rightMargin: inCard ? 0 : 24
@@ -33,6 +42,7 @@ Rectangle {
             id: riskPanel
             Rectangle {
                 Layout.fillWidth: true
+                implicitHeight: riskRows.implicitHeight + 20
                 color: themePalette.card
                 radius: 10
                 border.width: 1
@@ -48,6 +58,7 @@ Rectangle {
                 }
 
                 ColumnLayout {
+                    id: riskRows
                     anchors.fill: parent
                     anchors.leftMargin: 18
                     anchors.rightMargin: 14
@@ -117,9 +128,15 @@ Rectangle {
         ScrollView {
             id: summaryScroll
             Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.minimumHeight: 140
+            // Size to the content (capped) instead of stretching the summary
+            // card over the whole scroll viewport: with only a few lines the
+            // card ended mid-way and the rest of the sheet was empty space.
+            Layout.preferredHeight: Math.min(320, summaryCard.implicitHeight)
             Layout.maximumHeight: 320
+            // Explicit implicit height: the default (content-driven) one
+            // depends on the viewport height, which would loop with the
+            // bottom card sizing itself from this item's implicit height.
+            implicitHeight: Math.min(320, summaryCard.implicitHeight)
             clip: true
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
             ScrollBar.vertical: AppScrollBar {
@@ -130,6 +147,7 @@ Rectangle {
             }
 
             Rectangle {
+                id: summaryCard
                 width: parent.width
                 implicitHeight: rows.implicitHeight + 32
                 radius: 16
@@ -167,66 +185,6 @@ Rectangle {
             color: themePalette.muted
             font.pixelSize: 13
             wrapMode: Text.WordWrap
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 12
-            visible: summaryController.hasDetails || summaryController.hasPreview
-
-            Rectangle {
-                visible: summaryController.hasDetails
-                Layout.preferredWidth: detailsLabel.implicitWidth + 28
-                Layout.preferredHeight: 40
-                radius: 12
-                color: detailsArea.containsMouse
-                       ? themePalette.surfaceHover : themePalette.elevated
-                border.width: 1
-                border.color: themePalette.border
-
-                Text {
-                    id: detailsLabel
-                    anchors.centerIn: parent
-                    text: summaryController.detailsText
-                    color: themePalette.text
-                    font.pixelSize: 13
-                }
-                MouseArea {
-                    id: detailsArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: summaryController.showDetails()
-                }
-            }
-
-            Rectangle {
-                visible: summaryController.hasPreview
-                Layout.preferredWidth: previewLabel.implicitWidth + 28
-                Layout.preferredHeight: 40
-                radius: 12
-                color: previewArea.containsMouse
-                       ? themePalette.surfaceHover : themePalette.elevated
-                border.width: 1
-                border.color: themePalette.border
-
-                Text {
-                    id: previewLabel
-                    anchors.centerIn: parent
-                    text: summaryController.previewText
-                    color: themePalette.text
-                    font.pixelSize: 13
-                }
-                MouseArea {
-                    id: previewArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: summaryController.showPreview()
-                }
-            }
-
-            Item { Layout.fillWidth: true }
         }
 
         CheckBox {
@@ -268,62 +226,7 @@ Rectangle {
             spacing: 12
 
             Rectangle {
-                visible: summaryController.extraText.length > 0
-                Layout.preferredWidth: extraLabel.implicitWidth + 28
-                Layout.preferredHeight: 48
-                radius: 14
-                color: extraArea.containsMouse
-                       ? themePalette.surfaceHover : themePalette.elevated
-                border.width: 1
-                border.color: themePalette.border
-
-                Text {
-                    id: extraLabel
-                    anchors.centerIn: parent
-                    text: summaryController.extraText
-                    color: themePalette.text
-                    font.pixelSize: 15
-                    font.weight: Font.DemiBold
-                }
-                MouseArea {
-                    id: extraArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: { summaryController.chooseExtra(); root.done(2) }
-                }
-            }
-
-            Item { Layout.fillWidth: true }
-
-            Rectangle {
-                Layout.preferredWidth: cancelLabel.implicitWidth + 36
-                Layout.preferredHeight: 48
-                radius: 14
-                color: cancelArea.containsMouse
-                       ? themePalette.surfaceHover : themePalette.elevated
-                border.width: 1
-                border.color: themePalette.border
-
-                Text {
-                    id: cancelLabel
-                    anchors.centerIn: parent
-                    text: summaryController.cancelText
-                    color: themePalette.text
-                    font.pixelSize: 15
-                    font.weight: Font.DemiBold
-                }
-                MouseArea {
-                    id: cancelArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: { summaryController.cancel(); root.done(0) }
-                }
-            }
-
-            Rectangle {
-                Layout.preferredWidth: confirmLabel.implicitWidth + 36
+                Layout.fillWidth: true
                 Layout.preferredHeight: 48
                 radius: 14
                 opacity: summaryController.confirmEnabled ? 1.0 : 0.45
@@ -357,6 +260,6 @@ Rectangle {
             root.done(1)
         }
     }
-    Keys.onEscapePressed: { summaryController.cancel(); root.done(0) }
+    Keys.onEscapePressed: root.done(0)
     Component.onCompleted: forceActiveFocus()
 }

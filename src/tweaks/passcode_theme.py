@@ -15,8 +15,6 @@ expects:
 * ``_big``                                          empty @3x indicator marker
 """
 
-from __future__ import annotations
-
 import posixpath
 import re
 import zipfile

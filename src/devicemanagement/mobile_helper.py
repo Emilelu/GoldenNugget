@@ -23,8 +23,6 @@ produce that record and hand it to the mobile app:
 
 All entry points are async and only ever talk through ``lockdown_session``.
 """
-from __future__ import annotations
-
 import asyncio
 import logging
 import os

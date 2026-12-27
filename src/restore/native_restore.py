@@ -18,19 +18,13 @@ marshalled back onto the event loop with ``call_soon_threadsafe`` so GUI code
 keeps its normal thread affinity.
 """
 
-from __future__ import annotations
-
 import asyncio
-import os
 import threading
 from typing import Callable, Optional
 
 from src.exceptions.nugget_exception import NuggetException
 
 from .protective import log_info
-
-#: Set to 0/false/off to fall back to the pymobiledevice3 restore path.
-ENABLE_ENV = "GOLDENNUGGET_NATIVE_RESTORE"
 
 #: Emitted once per run so a log always proves which engine restored the data.
 ENGINE_TAG = "simpleidevice::sid_backup2_run"
@@ -54,12 +48,6 @@ class NativeConnectionError(NativeRestoreError, ConnectionError):
 
 class NativeRestoreUnavailable(RuntimeError):
     """``simpleidevice`` (or its ``sid_backup2_run`` symbol) is not usable."""
-
-
-def disabled() -> bool:
-    """True when the user asked for the pymobiledevice3 restore path."""
-    value = os.environ.get(ENABLE_ENV, "1").strip().lower()
-    return value in {"0", "false", "no", "off"}
 
 
 def engine_status(refresh: bool = False) -> tuple[bool, str]:
@@ -256,13 +244,11 @@ async def restore(
 
 
 __all__ = [
-    "ENABLE_ENV",
     "ENGINE_TAG",
     "NativeConnectionError",
     "NativeRestoreError",
     "NativeRestoreUnavailable",
     "describe",
-    "disabled",
     "engine_status",
     "restore",
 ]

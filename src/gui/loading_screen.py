@@ -17,8 +17,6 @@ It never takes input: mouse events pass through to whatever is below.
 # QML-MIGRATION (host to be rewritten): content is QML; the QtWidgets host/chrome -> QtQuick/QML. See docs/QML_MIGRATION.md.
 
 
-from __future__ import annotations
-
 import time
 
 from PySide6.QtCore import (

@@ -7,8 +7,6 @@ does, which dialog opens, which value is persisted. The QML controller in
 """
 
 
-from __future__ import annotations
-
 import sys
 from pathlib import Path
 

@@ -7,8 +7,6 @@ object whose slots the QML delegates call.
 """
 
 
-from __future__ import annotations
-
 from PySide6.QtCore import QObject, Slot
 
 from src.gui.ios.supervision_model import SupervisionListModel
@@ -37,7 +35,7 @@ class SupervisionListView(QmlPage):
     def __init__(self, model: SupervisionListModel,
                  controller: SupervisionController, parent=None, *, engine=None):
         # Room at the end of the list so the last row clears the floating dock.
-        from awesomeui.liquid.controls import PAGE_BOTTOM_INSET
+        from src.gui.liquid.controls import PAGE_BOTTOM_INSET
 
         super().__init__(
             engine,

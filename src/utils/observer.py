@@ -16,8 +16,6 @@ Semantics deliberately match a *direct* Qt connection:
   never take down the state change that notified it.
 """
 
-from __future__ import annotations
-
 import logging
 import weakref
 

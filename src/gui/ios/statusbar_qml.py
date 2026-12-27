@@ -10,8 +10,6 @@ Python.
 """
 
 
-from __future__ import annotations
-
 from packaging.version import InvalidVersion, Version
 from PySide6.QtCore import (
     Property,
@@ -23,11 +21,11 @@ from PySide6.QtCore import (
 )
 from PySide6.QtQuick import QQuickItem
 
-from awesomeui.liquid.controls import PAGE_BOTTOM_INSET
 from src.controllers.settings import Settings
 from src.devicemanagement.device_capabilities import device_os_name
 from src.gui.ios.control_model import ControlIconProvider, ControlListModel
 from src.gui.ios.nav_scroll import NavScrollSync
+from src.gui.liquid.controls import PAGE_BOTTOM_INSET
 from src.gui.qml_support import QmlPage, theme_palette
 from src.gui.theme import ColorThemeManager
 from src.tweaks.status_bar.status_setter import StatusBarItem

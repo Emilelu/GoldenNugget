@@ -292,14 +292,6 @@ def _has_unsupported_caml(text: str) -> bool:
     return bool(_UNSUPPORTED_CAML_RE.search(text))
 
 
-def plane_has_unsupported_caml(plane_dir: str) -> bool:
-    """Whether the plane's ``main.caml`` carries a trapping state op."""
-    main_caml = os.path.join(plane_dir, "main.caml")
-    if not os.path.isfile(main_caml):
-        return False
-    return _has_unsupported_caml(_read_text(main_caml))
-
-
 def strip_scripts(text: str) -> str:
     """Drop external ``<scriptObject>`` nodes from a plane's ``main.caml``."""
     return _SCRIPT_OBJECT_RE.sub("", text)
@@ -307,14 +299,6 @@ def strip_scripts(text: str) -> str:
 
 def _has_external_script(text: str) -> bool:
     return bool(_SCRIPT_OBJECT_RE.search(text))
-
-
-def plane_has_external_script(plane_dir: str) -> bool:
-    """Whether the plane's ``main.caml`` loads an external ``.js`` script."""
-    main_caml = os.path.join(plane_dir, "main.caml")
-    if not os.path.isfile(main_caml):
-        return False
-    return _has_external_script(_read_text(main_caml))
 
 
 def _xml_attr(value: str) -> str:

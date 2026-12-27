@@ -20,8 +20,6 @@ offending files), 2 on unparseable/absent ELF data (treated as a failure since
 the gate should be seeing real released bundles).
 """
 
-from __future__ import annotations
-
 import re
 import sys
 from pathlib import Path

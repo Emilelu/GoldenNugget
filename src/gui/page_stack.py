@@ -11,8 +11,6 @@ The API mirrors the ``QStackedWidget`` surface the window and mixins use
 so navigation code did not change when the widget stack went away.
 """
 
-from __future__ import annotations
-
 from PySide6.QtCore import Signal
 from PySide6.QtQuick import QQuickItem
 from PySide6.QtQuickWidgets import QQuickWidget

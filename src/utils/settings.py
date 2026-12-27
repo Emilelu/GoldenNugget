@@ -41,8 +41,6 @@ QSettings semantics that callers rely on and that are preserved here:
   ``float`` with QSettings' string rules.
 """
 
-from __future__ import annotations
-
 import configparser
 import json
 import os
@@ -181,10 +179,9 @@ def _legacy_json(org: str, app: str) -> dict:
     Builds shipped since the Qt-free settings store keep their JSON under
     ``<app data>/preferences/<org>/<app>.json``. That folder was called
     ``GoldenNugget``; it is ``gnugget`` now, and the old copy is only moved over
-    by the migration window. A user who dismisses that window (or launches the
-    new build with ``GOLDENNUGGET_NO_DATA_MIGRATION=1``) must still see their
-    preferences instead of writing fresh defaults over a store that is skipped
-    later as "already exists in the new folder".
+    by the migration window. A user who dismisses that window must still see
+    their preferences instead of writing fresh defaults over a store that is
+    skipped later as "already exists in the new folder".
 
     The oldest copy lives in the pre-rename folder; the newest file wins. The
     legacy file is only ever read.

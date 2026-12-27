@@ -30,8 +30,6 @@ Usage
     python tools/dsc_objc_dump.py <cache> --image SpringBoardFoundation --grep should
     python tools/dsc_objc_dump.py <cache> --image SpringBoardFoundation --class SBFHomeScreenDefaults
 """
-from __future__ import annotations
-
 import argparse
 import re
 import struct

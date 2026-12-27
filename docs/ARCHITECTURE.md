@@ -78,16 +78,16 @@ window tag, About, update prompt and bug reports. Other values
 raise at import so a CI typo fails the build instead of shipping an unlabelled
 beta.
 
-Selected operation-only imports use Python 3.15's PEP 810
+Python 3.15+ is required (see `.python-version`); older versions are refused
+at startup. Selected operation-only imports use Python 3.15's PEP 810
 `__lazy_modules__` allowlist (backup/restore services, setup certificates,
 wallpaper conversion and status-bar preset serialization). Dependencies load
-on first use; Python 3.14 and earlier keep ordinary eager imports without a
-syntax change. Entries name the fully qualified module after `from`, including
+on first use. Entries name the fully qualified module after `from`, including
 the package for `from . import ...`. Keep Qt resources, tweak registry/singleton
 initialization, the SSL timeout patch and protective device-link shims eager;
 imports inside functions or `try` blocks also stay eager, preserving optional
 video dependency error handling. Verify deferral and resolution in fresh
-processes, plus the older-Python fallback.
+processes.
 
 ## Backend / GUI boundary — the backend is Qt-free
 
@@ -145,7 +145,7 @@ Rules that follow from this:
   per top-level entry (instant on the same volume, so the multi-GB backup cache
   is free), never overwrites an existing entry, and remembers a dismissal in
   `<app data>/.migration_declined`; Settings → Backup → "Move User Data" opens
-  it again. `GOLDENNUGGET_NO_DATA_MIGRATION=1` skips it.
+  it again.
 - **No dialogs in the backend.** User-facing questions are *ports*: the
   PosterBoard import prompts (`src/tweaks/posterboard/posterboard_tweak.py`)
   and the HotLoad "flagged tweak" warning are injected by the GUI
@@ -486,18 +486,24 @@ the `ProtectiveBackupCache` to `protective_cache.py` (both re-exported from
 Local transfer/inspection modules:
 - `preset_format.py`: the single codec for preset text. Version 3 is YAML with a
   leading `HEADER` (`PresetVersion`, `GNVersion`, `Device`, `OSVersion`,
-  `Includes`); version 2 is plain legacy JSON. A merged document carries the
+  `Includes`); version 2 is plain legacy JSON, still readable on import but
+  no longer an export format. A merged document carries the
   header plus both complete presets as literal blocks (`Preset Version 3 (YAML)`
   and `Preset Version 2 (JSON)`, with the note "Preset version 2 contains all
-  needed."). The loader disables YAML 1.1's `yes`/`on`/timestamp coercion so
-  user text is never silently retyped; JSON files are always parsed as JSON.
+  needed."). Written v3 presets carry only enabled tweaks (`enabled_only` in
+  the metadata): the hundreds of disabled entries stay out of the file, and
+  the loader treats an absent tweak in such a preset as disabled (partial
+  exports are exempt). The loader disables YAML 1.1's `yes`/`on`/timestamp
+  coercion so user text is never silently retyped; JSON files are always
+  parsed as JSON.
 - `preset_repository.py`: finds/reads/writes local presets across the supported
-  extensions (`.yaml`, `.json`, legacy `.gnpreset`), with `AutoSave` pinned to
-  JSON for the autosave store.
+  extensions (`.yaml`, `.json`); writes are always version-3 YAML, including
+  `AutoSave` — a legacy `AutoSave.json` stays readable and is merged against
+  on the first v3 write, which then replaces it.
 - `preset_bundle.py`: atomic archive export/import with hashed template and icon
-  assets. `.gnpreset` keeps the version-1 JSON manifest for old builds;
-  `.gnmpreset` is the recommended merged export and adds a
-  `preset.gnmpreset` YAML document beside that manifest. Import stores
+  assets. `.gnmpreset` is the only portable archive: a version-1 JSON manifest
+  plus a `preset.gnmpreset` YAML document beside it (legacy manifest-only
+  `.gnpreset` bundles are no longer written or read). Import stores
   selections without activation. `gui/dialogs/file_task.py` runs transfers off
   the GUI thread.
 - `preset_version.py`: stamps saved presets with a top-level `GNUGGET_VERSION`
@@ -549,44 +555,32 @@ Local transfer/inspection modules:
   them) — the Qt translator is installed by the GUI. Catalogs are crowdsourced
   in the gNugget-i18n submodule and synced by CI (note: the `i18n/` submodule
   may be unchecked out locally).
-- **Kill switches / env**: `GOLDENNUGGET_NO_BACKUP_CACHE`,
-  `GOLDENNUGGET_SKIP_PB_BACKUP`, `GOLDENNUGGET_MIN_FREE_GB`,
-  `GOLDENNUGGET_CACHE_REFRESH_SECS`, `GOLDENNUGGET_BACKUP_STALL_SECS`,
-  `GOLDENNUGGET_PB_SPARSE`, `GOLDENNUGGET_KEEP_SPARSE`, `GOLDENNUGGET_LOG_FILE`.
+- **Environment**: `GOLDENNUGGET_LOG_FILE` overrides the stdlib logging path,
+  `GOLDENNUGGET_BACKUP_DIR` relocates the backup/cache trees and
+  `GOLDENNUGGET_PREFERENCES_DIR` relocates the settings store.
 - **Testing**: smoke run =
   `QT_QPA_PLATFORM=offscreen python main_app.py --test-mode`. `tools/` also
   holds device operation utilities (backups, syslog capture, sparse inspection).
 
 
-## awesomeUI widget library
+## Bundled GUI widgets (`src/gui/liquid`)
 
-Shared widgets now come from the vendored `awesomeui/` package, sourced from
-`~/Projects/awesomeUI/awesomeui`. It contains the theme-aware controls, standalone
-Sidebar and other independent widgets, PhoneFrame, MultiComboBox, and
-ResizableImageLabel. It imports only PySide6 and the standard library.
-`src/gui/widgets.py` binds it to GoldenNugget's existing theme manager, `t()`,
-icon renderer, and lazy visible-widget theme connections. Pages import shared
-controls through this adapter. `src/gui/ios/components.py` retains the
-application's input/summary dialogs and compatibility exports. The phone-frame
-and Designer custom-element modules also retain compatibility imports.
+The UI widget library is vendored directly into `src/gui/liquid` (no submodule
+or sibling checkout). It holds the liquid workspace modules, QML assets, SVG
+icons and the theme-aware controls and `PhoneFrame`.
+`base_controls.py` is the former top-level controls
+module, renamed to avoid colliding with the liquid `controls.py`; `theme.py`
+carries the theme bindings, and `src/gui/widgets.py` binds them to
+GoldenNugget's theme manager, `t()`, icon renderer and lazy visible-widget
+theme connections. Pages import shared controls through this adapter.
+`src/gui/ios/components.py` retains the application's input/summary dialogs and
+compatibility exports; the phone-frame module also retains compatibility
+imports. `LICENSE` and `upstream.json` keep the upstream attribution.
 
-MainWindow replaces the generated sidebar at runtime with awesomeUI Sidebar;
-existing `ui.*PageBtn` references point to its items so feature gating and page
-callbacks use the same controllers. The generated Designer module is unchanged.
-The full-screen iOS layout and persisted theme/accent behavior are preserved.
-Settings → Appearance → Show Sidebar enables navigation alongside the iOS pages
-without switching layouts or leaving the current page. It is off by default,
-applies immediately, and persists as `ui/show_sidebar` in the app settings.
-Application-specific pages, safety dialogs, restore progress and device logic
-remain owned by GoldenNugget; they compose the shared controls.
-
-Update the library on the submodule's `python` branch (patch there, bump the
-pointer in GoldenNugget: `git -C awesomeui pull && git add awesomeui`).
-Runtime and frozen builds use the submodule checkout, with no sibling-checkout
-or pip-install requirement. PyInstaller
-collects the statically imported modules and ships the upstream license. Include
-`awesomeui/controls.py` when running translation extraction; its original
-translation contexts are preserved.
+Runtime and frozen builds use this tree, with no submodule requirement:
+PyInstaller collects the statically imported modules and ships the assets and
+license. Include `src/gui/liquid/base_controls.py` when running translation
+extraction; its original translation contexts are preserved.
 
 
 ## Performance implementation notes (2026-10-23)

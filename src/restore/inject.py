@@ -10,7 +10,7 @@ This module is a leaf: it depends only on stdlib + pymobiledevice3 and knows
 nothing about the backup/restore flow in ``protective.py``.
 """
 
-# PEP 810: defer operation-only dependencies on Python 3.15+; eager on older Python.
+# PEP 810: defer operation-only dependencies (Python 3.15+).
 __lazy_modules__ = (
     "simpleidevice.services.mobilebackup2",
     "sqlite3",
@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Optional
 
 from simpleidevice.services.mobilebackup2 import Mobilebackup2Service
+
 from src.exceptions.nugget_exception import NuggetException
 from src.utils.payload import install_payload
 from src.utils.preference_reset import PreferenceKeyReset, PreferenceNullify
@@ -46,10 +47,6 @@ preference_baseline_creates = ContextVar('preference_baseline_creates', default=
 # (src/restore/created_baselines.py) so a later keyed reset can resolve a
 # file no backup session will ever upload.
 created_baseline_payloads = ContextVar('created_baseline_payloads', default=None)
-
-
-class FeatureFlagBaselineUnavailable(ValueError):
-    pass
 
 
 def _managed_baseline_is_replaceable(domain):
@@ -176,19 +173,6 @@ def _prepare_preference_merges(conn, device_dir, files, created_history=None):
             row = conn.execute('SELECT fileID FROM Files WHERE domain=? AND relativePath=? AND flags=1',
                                (domain, path)).fetchone()
             if row is None:
-                if (domain == 'SystemPreferencesDomain'
-                        and path == 'FeatureFlags/Global.plist'):
-                    # A feature-flag RESET was requested and no Global.plist
-                    # exists to take the negative keys out of. Refuse with the
-                    # explicit instruction instead of guessing at a baseline.
-                    raise FeatureFlagBaselineUnavailable(
-                        'Feature flag overrides cannot be safely prepared from this backup: '
-                        f'{domain}/{path} has no file row in the backup. No injection started. '
-                        'Set feature-flag controls to Not Used to leave them out of this apply. '
-                        'This includes controls outside Internal Options '
-                        'that also use FeatureFlags/Global.plist. Another full backup is not guaranteed '
-                        'to expose this file. No empty baseline was substituted; this does not prove '
-                        'the file is absent from the phone or that iOS accepts these overrides.')
                 if isinstance(contents, PreferenceKeyReset):
                     # A file the backup has no row for can still exist on the
                     # device: an earlier apply delivered it as a new file and
@@ -294,12 +278,15 @@ def _prepare_preference_merges(conn, device_dir, files, created_history=None):
             if merged is not None:
                 prepared.append((domain, path, merged, mode, owner, group))
                 continue
-            if payload_error is not None and _managed_baseline_is_replaceable(domain):
+            if payload_error is not None and (_managed_baseline_is_replaceable(domain)
+                    or (domain == 'SystemPreferencesDomain'
+                        and path == 'FeatureFlags/Global.plist')):
                 # A managed baseline we cannot read still holds pushed policy,
-                # not user data: deliver the tweak payload as the whole file
-                # instead of aborting (issue #85). Recorded like the
-                # missing-row path so the apply summary says the file was
-                # created from the tweak's keys only.
+                # not user data, and FeatureFlags/Global.plist is likewise
+                # delivered as the tweak payload when its baseline is unusable:
+                # recreating it from our keys beats aborting the whole apply.
+                # Recorded like the missing-row path so the apply summary says
+                # the file was created from the tweak's keys only.
                 replacement = contents
                 if isinstance(contents, PreferenceKeyReset):
                     replacement = getattr(contents, 'changes', None)
@@ -315,7 +302,7 @@ def _prepare_preference_merges(conn, device_dir, files, created_history=None):
                 if recorded is not None and isinstance(replacement, (bytes, bytearray)):
                     recorded[f'{domain}/{path}'] = bytes(replacement)
                 _logger.warning(
-                    'Managed baseline for %s is unusable in this backup (%s); '
+                    'Baseline for %s is unusable in this backup (%s); '
                     'the tweak payload is delivered as the whole file',
                     f'{domain}/{path}', payload_error)
                 prepared.append((domain, path, replacement, mode, owner, group))
@@ -328,15 +315,6 @@ def _prepare_preference_merges(conn, device_dir, files, created_history=None):
         details = '; '.join(f'{domain}/{path}: {reason}' for domain, path, reason in missing[:12])
         if len(missing) > 12:
             details += f'; and {len(missing) - 12} more'
-        if all(domain == 'SystemPreferencesDomain' and path == 'FeatureFlags/Global.plist'
-               for domain, path, _ in missing):
-            raise FeatureFlagBaselineUnavailable(
-                'Feature flag overrides cannot be safely prepared from this backup: '
-                f'{details}. No injection started. Set feature-flag controls to Not Used '
-                'to leave them out of this apply. This includes controls outside Internal Options '
-                'that also use FeatureFlags/Global.plist. Another full backup is not guaranteed '
-                'to expose this file. No empty baseline was substituted; this does not prove '
-                'the file is absent from the phone or that iOS accepts these overrides.')
         raise ValueError(
             f'{len(missing)} current preference baseline(s) could not be merged: {details}. '
             'No injection started. Retry the apply so the backup is captured again; '

@@ -6,8 +6,6 @@ list and the page chrome (master switch) lives in
 """
 
 
-from __future__ import annotations
-
 from src.gui.ios.statusbar_qml import QmlStatusBarContent
 
 

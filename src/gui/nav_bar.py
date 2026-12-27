@@ -5,8 +5,6 @@ mounted at the top of the page stack (``PageStack.mount_nav``) and keeps the
 method surface the window, the mixins and the chrome call.
 """
 
-from __future__ import annotations
-
 import time
 
 from PySide6.QtCore import QObject

@@ -7,8 +7,6 @@ slots the QML delegates call.
 """
 
 
-from __future__ import annotations
-
 from PySide6.QtCore import QCoreApplication, QObject, Slot
 
 from src.gui.ios.nav_scroll import NavScrollSync
@@ -69,7 +67,7 @@ class SettingsListView(NavScrollSync, QmlPage):
 
     def __init__(self, model: SettingsListModel, controller: SettingsController,
                  parent=None, *, engine=None):
-        from awesomeui.liquid.controls import PAGE_BOTTOM_INSET
+        from src.gui.liquid.controls import PAGE_BOTTOM_INSET
 
         self._model = model
         self._reset_nav_scroll()
