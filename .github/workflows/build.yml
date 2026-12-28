@@ -50,7 +50,7 @@ jobs:
   build-macos:
     needs: [build-macos-qt]
     name: macOS Universal2 / Python 3.15 / Qt 6.12
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 90
     env:
       MACOSX_DEPLOYMENT_TARGET: "14.4"
