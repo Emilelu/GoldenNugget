@@ -615,16 +615,21 @@ The pairing section is a single button, **"Send Remote Pairing"**.
   `com.apple.dt.remotepairingdeviced.lockdown`, i.e. over the lockdown link
   that is already trusted, so there is no Wi-Fi pairing, no PIN, no on-device
   Trust dialog and no **Settings → Developer → Paired Macs** step (the flow
-  iLoader/AltStore use). pymobiledevice3 exposes it as
-  `RemotePairingLockdownService`; a first pairing ends with
-  `RemotePairingCompletedError` (the endpoint closes the link) and a later
-  export pair-verifies with the cached key pair instead. `mobile_remote_pairing_xml()`
-  writes the app's three keys: the key pair from the service's cached record
-  plus `service.identifier` — the UUIDv3-of-hostname the device stores as the
-  host's `accountID`, which pymobiledevice3 keeps out of its own record.
-  `alt_irk` is **not** written: it is the device's mDNS key, only needed for
-  Bonjour discovery, and the phone reaches the device over the tunnel where
-  pair-verify uses the key pair alone.
+  iLoader/AltStore use). simpleidevice exposes it natively as
+  `sid_rp_pair_lockdown` (Python: `Device.rp_pair_lockdown` /
+  `pairing.pair_lockdown`, fixed PIN `000000` over the lockdown link — the
+  network `sid_rp_pair_network` still asks for a PIN callback); a later
+  export pair-verifies with the cached key pair in the app-data
+  `remote-pairing/<udid>.mobiledevicepairing` cache instead. When the engine
+  predates that entry point the export **fails with guidance** — it must
+  never fall back to delivering a lockdown record, which the mobile app
+  rejects on iOS 17+ (issue #109, regression after the simpleidevice switch
+  dropped the old pymobiledevice3 `RemotePairingLockdownService` path).
+  `mobile_remote_pairing_xml()` writes the app's three keys.
+  `alt_irk` is **not** written to the delivered file: it is the device's mDNS
+  key, only needed for Bonjour discovery, and the phone reaches the device
+  over the tunnel where pair-verify uses the key pair alone (it stays in the
+  desktop cache).
 - Delivery rides `HouseArrestService` (`VendContainer`): the record must land
   exactly at `Documents/pairingfile.mobiledevicepairing` (`AppPaths.pairingFile`
   on the app side) — filename and location are contract, not convenience.

@@ -6,8 +6,15 @@ pairing record to talk to the phone it runs on. The device is already paired
 with this desktop app over usbmuxd, so GoldenNugget is the right host to
 produce that record and hand it to the mobile app:
 
-* the **lockdown** record is what the desktop delivers: the host's stored
-  pair record, completed with the device's UDID and Wi-Fi MAC;
+* the **RemotePairing** record is what the desktop delivers (``Send Pairing
+  File``): pair-verify/setup over the lockdown
+  ``com.apple.dt.remotepairingdeviced.lockdown`` channel via simpleidevice
+  (``sid_rp_pair_lockdown``), promptless because lockdownd only lends that
+  service to an already-paired host. A classic lockdown record is *not*
+  delivered by that button any more — GoldenNugget Mobile on iOS 17+ rejects
+  it outright ("needs a Remote Pairing record"), so handing one over only
+  looked like success (issue #109). The lockdown export stays for older
+  systems only, it just has no button;
 * an app-generated **RemotePairing** record (iOS 17+) is never overwritten:
   the phone pairs itself over a transport a desktop lockdown record cannot
   provide, so delivery keeps it;
@@ -26,6 +33,7 @@ All entry points are async and only ever talk through ``lockdown_session``.
 import asyncio
 import logging
 import os
+import platform
 import plistlib
 import shutil
 import sys
@@ -115,6 +123,7 @@ PAIRING_RECORD_KEYS = (
 # An iOS 17+ RemotePairing record has none of the lockdown keys and needs no
 # completion; the app parses it by its own shape.
 REMOTE_PAIRING_KEYS = ("identifier", "private_key", "public_key")
+REMOTE_PAIRING_TIMEOUT = 180.0
 LATEST_RELEASE_API = (
     "https://api.github.com/repos/GoldensHQ/GoldenNugget-mobile/releases/latest"
 )
@@ -426,13 +435,110 @@ def pairing_record_xml(record: dict) -> bytes:
 
 
 async def export_pairing_file(udid: str, dest: str) -> bytes:
-    """Dump the device's current pair record to ``dest`` and return its bytes."""
+    """Dump the device's current pair record to ``dest`` and return its bytes.
+
+    The classic lockdown record. Kept for older systems/other callers; the
+    Send Pairing File button no longer uses it (see
+    :func:`export_remote_pairing_file`).
+    """
     xml = pairing_record_xml(await read_pairing_record(udid))
     data = Path(dest)
     data.parent.mkdir(parents=True, exist_ok=True)
     data.write_bytes(xml)
     log.info("pairing record exported to %s", dest)
     return xml
+
+
+def mobile_remote_pairing_xml(record: dict) -> bytes:
+    """The mobile app's three RemotePairing keys as an XML plist.
+
+    ``alt_irk`` (when the engine stored one) is deliberately left out of the
+    delivered file: it is the device's mDNS identity key, only needed for
+    Bonjour discovery, and the phone reaches the device where pair-verify
+    uses the key pair alone. It stays in the desktop cache file.
+    """
+    if not isinstance(record, dict) or not is_remote_pairing_record(record):
+        raise NuggetException(
+            "The device did not return a Remote Pairing record. "
+            "GoldenNugget Mobile on iOS 17+ cannot use a classic lockdown "
+            "record — reconnect and unlock the device, then try again.")
+    return plistlib.dumps(
+        {key: record[key] for key in REMOTE_PAIRING_KEYS}, fmt=plistlib.FMT_XML)
+
+
+async def export_remote_pairing_file(
+    udid: str,
+    dest: str,
+    *,
+    hostname: str | None = None,
+    timeout: float = REMOTE_PAIRING_TIMEOUT,
+) -> dict:
+    """Pair the device over its lockdown link and write an rppairing record.
+
+    ``dest`` is the desktop cache: a pairing file left there by an earlier
+    run is reused (so repeat exports pair-verify instead of re-pairing as a
+    new host), otherwise a fresh one is generated for ``hostname``. The
+    returned ``xml`` is the mobile-compatible three-key record.
+
+    Host-initiated and promptless: pair-setup runs on
+    ``com.apple.dt.remotepairingdeviced.lockdown``, i.e. over the lockdown
+    link that is already trusted, so there is no Trust dialog, no PIN and no
+    Wi-Fi pairing. Raises :class:`NuggetException` when the engine has no
+    lockdown RemotePairing entry point (a simpleidevice build older than the
+    one that added ``sid_rp_pair_lockdown``) — callers must not fall back to
+    delivering a lockdown record, which the mobile app rejects.
+
+    Returns a dict with ``path``, ``xml``, ``name``, ``model`` and ``udid``.
+    """
+    from simpleidevice.pairing import RemotePairingPairing
+
+    host = hostname or platform.node() or "GoldenNugget"
+    target = Path(dest)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    pairing = None
+    if target.is_file():
+        try:
+            pairing = RemotePairingPairing.read(str(target))
+        except Exception as exc:            # stale/corrupt cache: start fresh
+            log.warning("cached RemotePairing record %s unreadable (%s); "
+                        "generating a new one", target, exc)
+    if pairing is None:
+        pairing = RemotePairingPairing.generate(host)
+    try:
+        async with lockdown_session(udid) as ld:
+            native = getattr(ld, "native_device", None)
+            pair_lockdown = getattr(native, "rp_pair_lockdown", None)
+            if pair_lockdown is None:
+                raise NuggetException(
+                    "This build's device engine cannot create a Remote "
+                    "Pairing record over lockdown (it predates "
+                    "sid_rp_pair_lockdown). Update GoldenNugget, or create "
+                    "the record with idevice_pair (Remote pairing → Create "
+                    "→ Validate → Save) and import it in GoldenNugget "
+                    "Mobile. A classic lockdown record will not be accepted "
+                    "by the app on iOS 17+.")
+            timeout_ms = int(timeout * 1000) if timeout and timeout > 0 else 30000
+            peer = await asyncio.to_thread(
+                pair_lockdown, host, pairing, timeout_ms)
+        # Persist the engine's record (keys rotated by pair-setup, alt_irk
+        # stored) as the cache the next run pair-verifies with.
+        pairing.write(str(target))
+        xml = mobile_remote_pairing_xml(plistlib.loads(pairing.to_bytes()))
+    finally:
+        try:
+            pairing.close()
+        except Exception:
+            pass
+    log.info("RemotePairing record for %s (%s) written to %s",
+             (peer.name if peer else "") or udid,
+             (peer.model if peer else "") or "?", target)
+    return {
+        "path": str(target),
+        "xml": xml,
+        "name": (peer.name if peer else "") or "",
+        "model": (peer.model if peer else "") or "",
+        "udid": (peer.udid if peer else "") or udid,
+    }
 
 
 async def is_mobile_app_installed(udid: str, bundle_id: str = MOBILE_APP_BUNDLE_ID) -> dict | None:

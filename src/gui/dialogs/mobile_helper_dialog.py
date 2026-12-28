@@ -4,9 +4,10 @@ The dialog drives the steps the mobile app needs from a desktop host (the
 device is already paired with GoldenNugget, which is exactly the record
 ``com.awesomenull.goldennugget``'s minimuxer wants):
 
-  1. **Pairing** — one button, **Send Pairing File**. The host's lockdown
-     pairing record is completed with the device's UDID/WiFi MAC and mailed
-     into the app's ``Documents/pairingfile.mobiledevicepairing``.
+  1. **Pairing** — one button, **Send Pairing File**. A RemotePairing record
+     is created over the lockdown link (promptless) and mailed into the app's
+     ``Documents/pairingfile.mobiledevicepairing``. A classic lockdown record
+     is never delivered here: GoldenNugget Mobile on iOS 17+ rejects it.
 
 Direct InstallationProxy installs (``Download && Install``, ``Install from
 .ipa``) remain for **already-signed** packages; without an Apple ID session
@@ -92,10 +93,12 @@ class _MobileHelperThread(QThread):
             return {"action": "install", "ipa": os.path.basename(ipa_path)}
 
         if self.action == "remote_pair":
-            # Lockdown pairing record (simpleidevice-backed): the host's stored
-            # record, completed with the device's UDID/WiFi MAC.
-            xml = await mh.export_pairing_file(
+            # RemotePairing record over the lockdown link (simpleidevice
+            # sid_rp_pair_lockdown): the transport the mobile app needs on
+            # iOS 17+. No lockdown-record fallback — the app rejects it.
+            result = await mh.export_remote_pairing_file(
                 self.udid, self.payload["dest_path"])
+            xml = result["xml"]
             # Deliver from this thread: the done-signal handler must not start
             # another thread (the finished handler would clear it).
             return await self._deliver(xml)
