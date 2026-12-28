@@ -2,7 +2,7 @@
 
 DAEMON_DESCRIPTIONS = {'OTA': 'Requests disabling the listed software-update services. Does not modify MobileAsset '
         'preferences or guarantee that every update mechanism is blocked.',
- 'UsageTrackingAgent': 'Stops app-usage reports; existing Screen Time restrictions can remain.',
+ 'UsageTrackingAgent': 'Stops app-usage reports; existing Screen Time restrictions can remain. Disabling it can also stop Screen Time from recording local usage.',
  'GameCenter': 'Stops Game Center sign-in, achievements and online game features.',
  'CrashReports': 'Stops many crash-report and system-log services.',
  'Diagnostics': 'Stops system troubleshooting tools and reports.',
@@ -27,7 +27,7 @@ DAEMON_DESCRIPTIONS = {'OTA': 'Requests disabling the listed software-update ser
  'WebBookmarks': 'Stops Safari bookmarks updating or syncing.',
  'Feedback': 'Stops Feedback Assistant completing background work.',
  'WifiLogging': 'Stops Wi-Fi troubleshooting logs.',
- 'Maps': 'Stops place searches or map information loading.',
+ 'Maps': 'Stops place searches or map information loading. The Home Screen Weather widget can show as unavailable while this is disabled.',
  'SafariSuggestions': 'Stops online suggestions used by Safari and other system search features.',
  'Shazam': 'Stops the device identifying songs with Music Recognition.',
  'SettingsStats': 'Stops collecting reports about how Settings is used.',
@@ -42,7 +42,7 @@ DAEMON_DESCRIPTIONS = {'OTA': 'Requests disabling the listed software-update ser
  'AudioAnalytics': 'Stops collecting audio troubleshooting reports.',
  'EcosystemAnalytics': 'Stops collecting reports about activity across Apple devices.',
  'CallAnalytics': 'Stops call-quality troubleshooting reports.',
- 'CoreDuet': 'Stops suggestions based on app use and other activity updating.',
+ 'CoreDuet': 'Stops suggestions based on app use and other activity updating. Disabling it can also stop Screen Time from recording local usage.',
  'Insight': 'The effect of stopping this service is unknown.',
  'Metrics': 'Stops collecting system measurements used for troubleshooting.',
  'MediaExperience': 'Interrupts Now Playing information and remote playback controls.',
@@ -50,7 +50,7 @@ DAEMON_DESCRIPTIONS = {'OTA': 'Requests disabling the listed software-update ser
  'StatisticalDiagnostic': 'Stops collecting system measurements used to investigate problems.',
  'WirelessDiagnostics': 'Stops wireless troubleshooting tools and reports.',
  'DuetHeuristic': 'Interrupts when background work runs.',
- 'DuetExpert': 'Interrupts activity-based suggestions and background task scheduling.',
+ 'DuetExpert': 'Interrupts activity-based suggestions and background task scheduling. Disabling it leaves hidden apps visible in the App Library and breaks Unhide; keep it enabled if you use Hide App.',
  'Triald': "Stops Apple's feature trials and related background downloads.",
  'Sociald': 'Interrupts social-account features.',
  'thermalmonitord': 'May cause instability or interfere with temperature-related system behavior.'}

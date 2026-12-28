@@ -860,7 +860,7 @@ ADDITIONAL_DAEMON_CONTROLS = {
     ),
     "biomed": (
         "Disable Activity-Based Suggestions Data",
-        "Stops processing activity data used by system suggestions.",
+        "Stops processing activity data used by system suggestions. Disabling it can also stop Screen Time from recording local usage.",
     ),
     "ckdiscretionaryd": (
         "Disable Background iCloud Task Scheduling",
