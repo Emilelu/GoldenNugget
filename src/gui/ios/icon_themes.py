@@ -12,7 +12,6 @@ import os
 from PySide6.QtCore import Property, QCoreApplication, QObject, Signal, Slot
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
-from src.gui.liquid.controls import PAGE_BOTTOM_INSET
 from src.gui.dialogs.app_list_dialog import AppListExportDialog
 from src.gui.dialogs.confirmation import ask_confirmation
 from src.gui.dialogs.icon_pack_downloader import IconPackDownloaderDialog
@@ -21,6 +20,7 @@ from src.gui.ios.icon_themes_qml import (
     IconThemeListModel,
     IconThemesController,
 )
+from src.gui.liquid.controls import PAGE_BOTTOM_INSET
 from src.gui.qml_support import QmlPage, QmlWindow
 from src.tweaks.icon_themes.icon_theme import IconTheme
 from src.tweaks.preference_validation import valid_bundle_identifier

@@ -39,7 +39,6 @@ from src.gui.qml_support import QmlWindow
 from src.tweaks.tweaks import TweakID, tweaks
 from src.utils.paths import cache_dir
 
-
 # preview downloads run a few at a time so long grids can't pile up requests
 PREVIEW_CONCURRENCY = 4
 

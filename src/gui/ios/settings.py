@@ -59,10 +59,12 @@ class _DatabaseLabel(QObject):
         self._owner = owner
 
     def text(self) -> str:
-        return self._owner._pb_db_text
+        return _tr(self._owner._pb_db_text)
 
     @Slot(str)
     def setText(self, text: str) -> None:
+        # The wizard sends the source string. Translate only when reading it
+        # so a live language change also updates the current database state.
         self._owner._pb_db_text = text or ""
 
 
@@ -81,7 +83,7 @@ class IOSSettingsPage(SettingsListView):
             self.window.settings.value("advanced_settings_expanded", False, type=bool))
         self._reset_pairing_thread = None
         self._pb_rebuild_thread = None
-        self._pb_db_text = _tr("sqlite: None")
+        self._pb_db_text = "sqlite: None"
 
         # Created before the QML page base so its context properties exist
         # when the QML source is loaded; the page adopts them as children.
@@ -299,10 +301,10 @@ class IOSSettingsPage(SettingsListView):
         if self._developer is not None:
             self._add_section(_tr("Developer"))
             self._add_switch(
-                "developer_autoreload", _tr("Auto Reload (For changes)"),
+                "developer_autoreload", QCoreApplication.translate("Developer", "Auto Reload (For changes)"),
                 self._developer.autoReload)
             self._add(SettingsRow(
-                ACTION, key="developer_restart", title=_tr("Restart app")))
+                ACTION, key="developer_restart", title=QCoreApplication.translate("Developer", "Restart app")))
             self._add(SettingsRow(NOTE, key="developer_status", title=""))
 
         # --- Support / About ---
@@ -499,11 +501,11 @@ class IOSSettingsPage(SettingsListView):
         if checked:
             reply = ask_confirmation(
                 self.window,
-                "Enable Fast Backup Cache?",
-                "WARNING: The cached backup feature is experimental and, when it "
-                "fails, can leave your device without wallpaper data or on the "
-                "Setup screen.\n\n"
-                "Enable the fast backup cache anyway?",
+                _tr("Enable Fast Backup Cache?"),
+                _tr("WARNING: The cached backup feature is experimental and, when it "
+                    "fails, can leave your device without wallpaper data or on the "
+                    "Setup screen.\n\n"
+                    "Enable the fast backup cache anyway?"),
                 confirm_text=_tr("Enable Cache"),
                 destructive=True)
             if not reply:
@@ -543,7 +545,10 @@ class IOSSettingsPage(SettingsListView):
         if new_lang != current_choice:
             self.window.translator.set_new_language(new_lang)
             # QML strings are translated when the rows are built.
+            self.set_property("searchPlaceholder", _tr("Search settings…"))
             self._rebuild_rows()
+            self.window.retranslate_navigation()
+            self.window.ios_home.retranslate()
 
     # ------------------------------------------------------------------
     # device rows
@@ -554,7 +559,7 @@ class IOSSettingsPage(SettingsListView):
             QMessageBox.information(
                 self.window,
                 _tr("Pairing Reset"),
-                _tr("No device selected."),
+                _tr("Connect your device, then select it from the device list."),
             )
             return
         current = getattr(self, "_reset_pairing_thread", None)
@@ -593,7 +598,8 @@ class IOSSettingsPage(SettingsListView):
             QMessageBox.critical(
                 self.window,
                 title,
-                _tr("Failed to reset device pairing: %1").replace("%1", error))
+                _tr("Could not reset pairing. Reconnect the device and try again.")
+                + (f"\n\n{error}" if error else ""))
 
     def _on_mobile_helper_clicked(self):
         self.window.show_ios_page(16)
@@ -648,12 +654,12 @@ class IOSSettingsPage(SettingsListView):
     def _on_restore_data_clicked(self):
         reply = ask_confirmation(
             self.window,
-            "Restore Data From Backup?",
-            "This restores photos, messages, contacts and settings from the "
-            "last protective backup on this computer.\n\n"
-            "Applied tweaks and GoldenNugget wallpapers are KEPT.\n\n"
-            "Make sure the iPhone is connected, unlocked and awake, "
-            "then do you want to continue?",
+            _tr("Restore Data From Backup?"),
+            _tr("This restores photos, messages, contacts and settings from the "
+                "last protective backup on this computer.\n\n"
+                "Applied tweaks and GoldenNugget wallpapers are KEPT.\n\n"
+                "Make sure the iPhone is connected, unlocked and awake, "
+                "then do you want to continue?"),
             confirm_text=_tr("Restore Data"))
         if not reply:
             return
@@ -678,7 +684,7 @@ class IOSSettingsPage(SettingsListView):
         # continue in a fresh process rather than half-switched.
         if not restart_application():
             QMessageBox.warning(
-                self,
+                self.window,
                 _tr("Restart GoldenNugget"),
                 _tr("Your data was moved. Restart GoldenNugget to use the new "
                     "folder."))
@@ -700,7 +706,7 @@ class IOSSettingsPage(SettingsListView):
         current = self.window.device_manager.data_singleton.current_device
         if current is None:
             QMessageBox.warning(
-                self, _tr("Get Database"),
+                self.window, _tr("Get Database"),
                 QCoreApplication.translate("QCoreApplication", "Please connect a device."))
             return
         wizard = PosterBoardDBWizard(
@@ -709,31 +715,32 @@ class IOSSettingsPage(SettingsListView):
         self._refresh_pb_database_row()
 
     def _on_pb_select_db(self):
-        from PySide6.QtWidgets import QFileDialog as FD
+        selected_file, _ = QFileDialog.getOpenFileName(
+            self.window, _tr("Select PosterBoard database"),
+            "", "*.sqlite3", options=QFileDialog.Option.ReadOnly)
+        if not selected_file:
+            return
 
-        selected_file, _ = FD.getOpenFileName(
-            self, _tr("Select PBFPosterExtensionDataStoreSQLiteDatabase File"),
-            "", "*.sqlite3", options=FD.ReadOnly)
-        if selected_file in (None, ""):
-            tweaks[TweakID.PosterBoard].config_manager.database = None
-            self.pb_db_lbl.setText(_tr("sqlite: None"))
-            self._refresh_pb_database_row()
-        else:
-            # update_database_file RAISES on a rejected database; without this
-            # the exception escapes the slot and lands in the crash handler,
-            # which is what the user saw instead of an explanation.
-            try:
-                if not tweaks[TweakID.PosterBoard].config_manager.update_database_file(
-                        selected_file, self.window.device_manager.get_current_device_udid()):
-                    QMessageBox.critical(
-                        self, QCoreApplication.translate("QtCore.QCoreApplication", "Error!"),
-                        _tr("The database is not of the correct format!"))
-                    return
-            except NuggetException as e:
-                QMessageBox.critical(self, _tr("Error!"), str(e), e.detailed_text or "")
-                return
-            self.pb_db_lbl.setText(_tr("sqlite: Selected"))
-            self._refresh_pb_database_row()
+        try:
+            accepted = tweaks[TweakID.PosterBoard].config_manager.update_database_file(
+                selected_file, self.window.device_manager.get_current_device_udid())
+        except (NuggetException, OSError) as error:
+            dialog = QMessageBox(self.window)
+            dialog.setIcon(QMessageBox.Icon.Warning)
+            dialog.setWindowTitle(_tr("Could not open database"))
+            dialog.setTextFormat(Qt.TextFormat.PlainText)
+            dialog.setText(_tr("Choose a readable PosterBoard database (.sqlite3) and try again."))
+            details = error.detailed_text if isinstance(error, NuggetException) else None
+            dialog.setDetailedText("\n\n".join(filter(None, (str(error), details))))
+            dialog.exec()
+            return
+        if not accepted:
+            QMessageBox.warning(
+                self.window, _tr("Could not open database"),
+                _tr("Choose a valid PosterBoard database (.sqlite3)."))
+            return
+        self.pb_db_lbl.setText("sqlite: Selected")
+        self._refresh_pb_database_row()
 
     def _on_pb_rebuild(self):
         from src.gui.thread_workers.pb_worker import PBRebuildThread
@@ -741,11 +748,11 @@ class IOSSettingsPage(SettingsListView):
         current = self.window.device_manager.data_singleton.current_device
         if current is None:
             QMessageBox.warning(
-                self, _tr("Rebuild Database"),
+                self.window, _tr("Rebuild Database"),
                 QCoreApplication.translate("QCoreApplication", "Please connect a device."))
             return
         confirm = ask_confirmation(
-            self,
+            self.window,
             _tr("Rebuild Database"),
             _tr("Repack all Marble/Lavender wallpapers already on this device "
                 "into the Clownfish format (enables the Depth effect) in place?\n\n"
@@ -757,7 +764,7 @@ class IOSSettingsPage(SettingsListView):
             return
         worker = PBRebuildThread(manager=self.window.device_manager, udid=current.udid)
         self._pb_rebuild_thread = worker  # keep a strong ref while running
-        prog = QProgressDialog(_tr("Rebuilding wallpapers..."), "", 0, 0, self)
+        prog = QProgressDialog(_tr("Rebuilding wallpapers..."), "", 0, 0, self.window)
         prog.setWindowTitle(_tr("Rebuild Database"))
         prog.setWindowModality(Qt.WindowModal)
         prog.setCancelButton(None)
@@ -769,7 +776,7 @@ class IOSSettingsPage(SettingsListView):
                 # Defer past the progress dialog's nested event loop so the
                 # modal result box is not opened from inside it.
                 QTimer.singleShot(0, lambda: QMessageBox.information(
-                    self, _tr("Rebuild Database"), msg or _tr("Done.")))
+                    self.window, _tr("Rebuild Database"), msg or _tr("Done.")))
 
         worker.progress.connect(prog.setLabelText)
         worker.request_text.connect(self.window.on_password_request)
@@ -797,7 +804,7 @@ class IOSSettingsPage(SettingsListView):
 
     def _on_clear_saved_ids(self):
         confirm = ask_confirmation(
-            self,
+            self.window,
             _tr("Clear Saved IDs"),
             _tr("Clear all saved configuration IDs?"),
             confirm_text=_tr("Clear IDs"),

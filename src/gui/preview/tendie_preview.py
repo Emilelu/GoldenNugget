@@ -140,9 +140,9 @@ def _decode_heif_via_pillow(data: bytes):
     try:
         import io
 
-        import pillow_heif  # pyright: ignore[reportMissingImports] (optional HEIC opener, guarded)
         from PIL import Image
-        pillow_heif.register_heif_opener()
+        from pillow_heif.as_plugin import register_heif_opener
+        register_heif_opener()
         with Image.open(io.BytesIO(data)) as img:
             rgb = img.convert("RGB")
             w, h = rgb.size

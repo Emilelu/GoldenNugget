@@ -14,9 +14,9 @@ from PySide6.QtWidgets import QMessageBox
 
 from src.exceptions.nugget_exception import NuggetException
 from src.gui.qml_support import QmlWindow
+from src.gui.theme.theme_manager import connect_visible_theme
 from src.gui.thread_workers.apply_worker import ApplyAlertMessage
 from src.gui.thread_workers.pb_worker import PBDBThread
-from src.gui.theme.theme_manager import connect_visible_theme
 from src.tweaks.tweaks import TweakID, tweaks
 
 

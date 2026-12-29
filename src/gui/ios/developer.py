@@ -187,4 +187,4 @@ class DeveloperWatcher(QObject):
                 self._show_status(_tr("Auto-reload stopped: could not restart"))
                 logging.getLogger('GoldenNugget.developer').exception('Auto-reload failed')
             else:
-                QMessageBox.warning(self.parent(), _tr("Could not restart"), str(error))
+                QMessageBox.warning(self.window, _tr("Could not restart"), str(error))

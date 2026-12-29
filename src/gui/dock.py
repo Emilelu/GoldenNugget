@@ -38,6 +38,10 @@ ENTRIES = {
 DEFAULT = ['tweaks', 'daemons', 'status', 'presets']
 
 
+def _tr(text):
+    return QCoreApplication.translate("Nugget", text)
+
+
 class _PopupProxy:
     """The ``popup`` handle the rest of the window uses (isVisible/hide)."""
 
@@ -62,7 +66,7 @@ class DockController(QmlPage):
         self._panel = ""
         self._hidden_features: set = set()
         self._expanded = True
-        self._device_label = "Connect device"
+        self._device_label = _tr("Connect device")
         self._device_connected = False
         self.edge = 'bottom'
         self.order = list(DEFAULT)
@@ -83,7 +87,7 @@ class DockController(QmlPage):
         self.item.popupEntryClicked.connect(self._activate_popup_entry)
         self.item.deviceRequested.connect(self.toggle_device_drawer)
         self.item.deviceHovered.connect(self._device_hovered)
-        self._sync()
+        self.retranslate()
         window.ios_pages.currentChanged.connect(self.sync)
         connect_visible_theme(self)
 
@@ -99,6 +103,13 @@ class DockController(QmlPage):
 
     # ---------- state ----------
 
+    def retranslate(self):
+        self.item.setProperty("moreLabel", _tr("More"))
+        self.item.setProperty("settingsLabel", _tr("Settings"))
+        if not self._device_connected:
+            self.set_device_state("", False)
+        self._sync()
+
     def _entry_icon(self, key: str) -> str:
         name, icon, _page = ENTRIES[key]
         return FEATURE_ICONS.get(name, ':/icon/' + icon + '.svg')
@@ -112,7 +123,7 @@ class DockController(QmlPage):
                 continue
             items.append({
                 "key": key,
-                "label": name,
+                "label": _tr(name),
                 "icon": self._entry_icon(key),
                 "page": page,
                 "selected": page == index,
@@ -139,7 +150,7 @@ class DockController(QmlPage):
 
     def set_device_state(self, label, connected) -> None:
         """Label/indicator of the dock's device entry (set by the experience)."""
-        label = str(label or "Connect device")
+        label = str(label or _tr("Device")) if connected else _tr("Connect device")
         connected = bool(connected)
         if (label, connected) == (self._device_label, self._device_connected):
             return
@@ -253,12 +264,12 @@ class DockController(QmlPage):
             if key in self.order:
                 continue
             items.append({
-                "label": name,
+                "label": _tr(name),
                 "icon": self._entry_icon(key),
                 "prefix": "",
                 "action": ("navigate", key),
             })
-        self._show_popup('More', items)
+        self._show_popup(_tr("More"), items)
 
     def open_presets(self) -> None:
         if self._popup_visible and self._panel == 'presets':
@@ -274,7 +285,7 @@ class DockController(QmlPage):
         items = []
         if not names:
             items.append({
-                "label": "Save a preset to keep a configuration here.",
+                "label": _tr("Save a preset to keep a configuration here."),
                 "icon": "", "prefix": "", "action": None,
             })
         for name in names:
@@ -285,10 +296,10 @@ class DockController(QmlPage):
                 "action": ("preset", name),
             })
         items.append({
-            "label": "Manage all presets →",
+            "label": _tr("Manage all presets →"),
             "icon": "", "prefix": "", "action": ("manage", None),
         })
-        self._show_popup('Your presets', items)
+        self._show_popup(_tr("Your presets"), items)
 
     @Slot(int)
     def _activate_popup_entry(self, index: int) -> None:

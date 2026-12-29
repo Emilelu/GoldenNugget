@@ -23,12 +23,12 @@ from PySide6.QtCore import (
 from PySide6.QtQuick import QQuickItem
 from PySide6.QtWidgets import QApplication
 
-from src.gui.liquid.controls import PAGE_BOTTOM_INSET
 from src.devicemanagement.constants import normalize_udid
 from src.devicemanagement.device_capabilities import device_os_name
 from src.devicemanagement.passcode_support import current_passcode_theme_reason
 from src.devicemanagement.storage_info import format_device_capacity
 from src.gui.ios.feature_icons import FEATURE_ICONS
+from src.gui.liquid.controls import PAGE_BOTTOM_INSET
 from src.gui.qml_support import QmlPage
 from src.gui.theme import ColorThemeManager
 
@@ -136,6 +136,12 @@ class HomeCardsController(QObject):
         ("supervision", "Supervision", "MDM Tweaks for personal device", 15, 104, 0),
     )
 
+    _ROW_SPECS = {
+        "catalog": ("Community Catalog", "Presets & templates from the community"),
+        "mobile": ("Mobile", "Companion app for your iPhone"),
+        "supervision": ("Supervision", "MDM Tweaks for personal device"),
+    }
+
     def __init__(self, page, parent=None):
         super().__init__(parent)
         self._page = page
@@ -153,38 +159,18 @@ class HomeCardsController(QObject):
                 "enabled": True,
                 "description": "",
             }
-        self._rows = {
-            "catalog": {
-                "key": "catalog",
-                "title": _tr("Community Catalog"),
-                "caption": _tr("Presets & templates from the community"),
-                "icon": FEATURE_ICONS["Community Catalog"],
-                "chevronLeft": False,
+        self._rows = {}
+        for key, (title, caption) in self._ROW_SPECS.items():
+            self._rows[key] = {
+                "key": key,
+                "title": _tr(title),
+                "caption": _tr(caption),
+                "icon": FEATURE_ICONS[title],
+                "chevronLeft": key == "mobile",
                 "visible": True,
                 "enabled": True,
                 "minHeight": 0,
-            },
-            "mobile": {
-                "key": "mobile",
-                "title": _tr("Mobile"),
-                "caption": _tr("Companion app for your iPhone"),
-                "icon": FEATURE_ICONS["Mobile"],
-                "chevronLeft": True,
-                "visible": True,
-                "enabled": True,
-                "minHeight": 0,
-            },
-            "supervision": {
-                "key": "supervision",
-                "title": _tr("Supervision"),
-                "caption": _tr("MDM Tweaks for personal device"),
-                "icon": FEATURE_ICONS["Supervision"],
-                "chevronLeft": False,
-                "visible": True,
-                "enabled": True,
-                "minHeight": 0,
-            },
-        }
+            }
 
     # ---------- model properties ----------
 
@@ -267,6 +253,13 @@ class HomeCardsController(QObject):
 
     def set_row_min_height(self, key, height):
         self._update(self._rows, key, "minHeight", max(0, int(height)))
+
+    def retranslate(self):
+        for key, title, caption, *_ in self._TILE_SPECS:
+            self._tiles[key].update(title=_tr(title), caption=_tr(caption))
+        for key, (title, caption) in self._ROW_SPECS.items():
+            self._rows[key].update(title=_tr(title), caption=_tr(caption))
+        self.changed.emit()
 
     def refresh_glass_mode(self):
         """The Simple Glass / reduce-motion preferences changed."""
@@ -485,6 +478,7 @@ class IOSHomePage(QmlPage):
         self._c = ColorThemeManager.instance().colors
         self._progress_busy = False
         self._update_available = None
+        self._catalog_updates = 0
         self._storage_thread = None
         self._storage_workers = {}
         self._device_info_cache = {}
@@ -562,7 +556,7 @@ class IOSHomePage(QmlPage):
         self._mount(self.support_panel, "supportSlot",
                     height=lambda: self.support_panel._content_height)
         self.support_panel.contentHeightChanged.connect(self._sync_support_slot)
-        self.support_panel.title.setText("Developers")
+        self._set_action_labels()
 
         from src.gui.ios.restore_progress import RestoreProgressCard
         self.progress_card = RestoreProgressCard(self, compact=True, engine=engine)
@@ -648,9 +642,23 @@ class IOSHomePage(QmlPage):
 
     # ---------- shell API ----------
 
+    def _set_action_labels(self):
+        self.apply_btn.setText(_tr("Apply Changes"))
+        self.restore_btn.setText(_tr("Restore Changes"))
+        self.item.setProperty("operationStatusText", _tr("Restore Status"))
+
+    def retranslate(self):
+        self._set_action_labels()
+        self.support_panel.title.setText(QCoreApplication.translate("SupportPanel", "Developers"))
+        self._cards_controller.retranslate()
+        self._apply_catalog_badge(self._catalog_updates)
+        self.update_passcode_support()
+        self.refresh_preset_widget()
+        if self._update_available is not None:
+            self.set_update_available(self._update_available)
+
     def configure_experience(self):
         """The liquid layout this page is always shown in."""
-        self.item.setProperty("applyText", "Apply Changes")
         self.item.setProperty("restoreVisible", True)
         self.catalog_card.setMinimumHeight(58)
         self.mobile_row.show()
@@ -676,7 +684,7 @@ class IOSHomePage(QmlPage):
         self.item.setProperty("updateInfoVisible", available is True)
         self.item.setProperty(
             "updateText",
-            self.tr("Outdated version") if available else self.tr("Up to date!"))
+            _tr("Outdated version") if available else _tr("Up to date!"))
 
     def update_passcode_support(self):
         reason = current_passcode_theme_reason(self.window.device_manager)
@@ -1010,6 +1018,7 @@ class IOSHomePage(QmlPage):
         worker.start()
 
     def _apply_catalog_badge(self, updates):
+        self._catalog_updates = updates
         if updates:
             text = QCoreApplication.translate(
                 "Nugget", "{0} update(s) available").format(updates)

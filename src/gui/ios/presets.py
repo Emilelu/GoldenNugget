@@ -13,7 +13,6 @@ from PySide6.QtCore import (
 )
 from PySide6.QtWidgets import QMessageBox
 
-from src.gui.liquid.controls import PAGE_BOTTOM_INSET
 from src.controllers.preset_manager import PresetManager
 from src.gui.ios.preset_menu import (
     delete_preset_flow,
@@ -24,6 +23,7 @@ from src.gui.ios.preset_menu import (
     preset_subtitle,
     save_preset_flow,
 )
+from src.gui.liquid.controls import PAGE_BOTTOM_INSET
 from src.gui.qml_support import QmlPage
 
 

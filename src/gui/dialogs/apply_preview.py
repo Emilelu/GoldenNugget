@@ -94,7 +94,7 @@ class _ApplyPreviewController(QObject):
             lines = []
             for row in self._rows:
                 if row.get("group"):
-                    lines.append(text := row.get("title", ""))
+                    lines.append(row.get("title", ""))
                 else:
                     lines.append("  ".join(part for part in (
                         row.get("title", ""), row.get("before", ""),

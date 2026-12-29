@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from src.gui.ios.risk_panel import _RiskController
 from src.gui.liquid.base_controls import (
     IOSSearchEmpty,
     IOSSectionHeader,
@@ -38,7 +39,6 @@ from src.gui.liquid.base_controls import (
     _auto_retheme,
 )
 from src.gui.liquid.controls import LiquidCard, LiquidSwitch
-from src.gui.ios.risk_panel import _RiskController
 from src.gui.qml_support import QmlPage
 from src.gui.theme import ColorThemeManager, t, theme_pixmap
 from src.gui.theme.theme_manager import connect_visible_theme

@@ -1,6 +1,14 @@
 """Dialog around the digital twin: the two screens plus what they do and do not show."""
 
-from PySide6.QtCore import Property, QCoreApplication, QObject, Signal, Slot, Qt, QThread
+from PySide6.QtCore import (
+    Property,
+    QCoreApplication,
+    QObject,
+    Qt,
+    QThread,
+    Signal,
+    Slot,
+)
 
 from src.gui.ios.device_twin import TwinScene
 from src.gui.qml_support import QmlWindow

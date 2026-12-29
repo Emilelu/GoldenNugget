@@ -16,19 +16,18 @@ from typing import Optional
 
 from PySide6.QtCore import (
     QT_TRANSLATE_NOOP,
+    Property,
     QCoreApplication,
     QDate,
     QLocale,
     QObject,
     QPointF,
-    Property,
     QRectF,
     QSize,
     Qt,
     QTime,
     Signal,
 )
-from PySide6.QtQml import qmlRegisterType
 from PySide6.QtGui import (
     QColor,
     QFont,
@@ -40,6 +39,7 @@ from PySide6.QtGui import (
     QPen,
     QTransform,
 )
+from PySide6.QtQml import qmlRegisterType
 from PySide6.QtQuick import QQuickPaintedItem
 from PySide6.QtWidgets import QSizePolicy
 
@@ -814,12 +814,10 @@ class _TwinCanvas(QQuickPaintedItem):
         self._controller = None
         self.setAntialiasing(True)
 
-    @Property(QObject, notify=controllerChanged)
-    def controller(self):
+    def _get_controller(self):
         return self._controller
 
-    @controller.setter
-    def controller(self, value):
+    def _set_controller(self, value):
         if self._controller is value:
             return
         if self._controller is not None:
@@ -832,6 +830,8 @@ class _TwinCanvas(QQuickPaintedItem):
             value.changed.connect(self.update)
         self.controllerChanged.emit()
         self.update()
+
+    controller = Property(QObject, _get_controller, _set_controller, notify=controllerChanged)
 
     def paint(self, painter):
         if self._controller is not None:

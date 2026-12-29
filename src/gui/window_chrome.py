@@ -65,8 +65,8 @@ from PySide6.QtWidgets import (
 )
 from shiboken6 import isValid as _qt_is_valid
 
-from src.gui.liquid.controls import blurred_backdrop
 from src.gui import native_corners
+from src.gui.liquid.controls import blurred_backdrop
 from src.gui.qml_support import QmlIcons, ThemedIconProvider, qml_url, theme_palette
 from src.gui.theme import ColorThemeManager
 from src.version import display_version

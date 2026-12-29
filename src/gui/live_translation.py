@@ -16,35 +16,58 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 
+def _locale_key(locale):
+    # Qt uses ru_RU, while some source catalogs use e.g. fr-CA.
+    return locale.replace("-", "_").lower()
+
+
 @lru_cache(maxsize=2)
-def _catalog_messages(folder):
-    messages = []
+def _catalog_index(folder):
+    # Index sources once across all catalogs. Some messages occur in only
+    # one language, and the same English text may have multiple contexts.
+    sources = {}
+    translations = {}
     for path in sorted(Path(folder).glob('*.ts')):
         try:
             root = ET.parse(path).getroot()
         except (OSError, ET.ParseError):
             continue
-        language = root.get('language', '').split('_')[0]
+        language = _locale_key(root.get("language", ""))
+        translated = translations.setdefault(language, [])
         for context in root.findall('context'):
             name = context.findtext('name', '')
             for message in context.findall('message'):
                 source = message.findtext('source', '')
-                translated = message.find('translation')
-                text = ''
-                if translated is not None and translated.get('type') not in ('unfinished', 'obsolete', 'vanished'):
-                    text = translated.text or ''
-                if source:
-                    messages.append((name, source, language, text))
-    return tuple(messages)
+                if not source:
+                    continue
+                pair = (name, source)
+                sources.setdefault(source, set()).add(pair)
+                text = message.find("translation")
+                if (text is not None and text.text
+                        and text.get("type") not in ("unfinished", "obsolete", "vanished")):
+                    translated.append((text.text, pair))
+    return sources, translations
+
+
+@lru_cache(maxsize=4)
+def _translated_index(folder, locale):
+    # Only inflate reverse lookups for recently displayed languages.
+    _, translations = _catalog_index(folder)
+    language = locale.split("_", 1)[0]
+    messages = translations.get(locale) or translations.get(language)
+    if not messages:
+        # Some base catalogs (e.g. Nugget_ru) declare a region (ru_RU).
+        messages = [entry for key, rows in translations.items()
+                    if key.startswith(language + "_") for entry in rows]
+    index = {}
+    for text, pair in messages:
+        index.setdefault(text, set()).add(pair)
+    return index
 
 
 def collect_translatable_ui(app, folder, old_locale):
-    lookup = {}
-    language = old_locale.split('_')[0]
-    for context, source, catalog_language, translated in _catalog_messages(folder):
-        lookup.setdefault(source, set()).add((context, source))
-        if translated and catalog_language == language:
-            lookup.setdefault(translated, set()).add((context, source))
+    sources, _ = _catalog_index(folder)
+    translated = _translated_index(folder, _locale_key(old_locale))
     bindings, scrolls = [], []
     objects = set()
     for window in app.topLevelWidgets():
@@ -60,7 +83,7 @@ def collect_translatable_ui(app, folder, old_locale):
         if previous is not None and previous[2] == value:
             context, source = previous[:2]
         else:
-            candidates = lookup.get(value, set())
+            candidates = sources.get(value, set()) | translated.get(value, set())
             preferred = [pair for pair in candidates if pair[0] == 'Nugget']
             chosen = preferred or list(candidates)
             if len(chosen) != 1:

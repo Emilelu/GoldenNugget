@@ -15,13 +15,13 @@ from PySide6 import QtCore, QtWidgets
 from PySide6.QtCore import QCoreApplication
 from shiboken6 import isValid as _shiboken_is_valid
 
-from src.gui.liquid.base_controls import IOSSectionHeader
 from src.controllers.video_handler import set_ignore_frame_limit
 from src.devicemanagement.constants import Version
 from src.devicemanagement.device_capabilities import device_text
 from src.devicemanagement.progress_status import is_waiting_after_reboot
 from src.gui.autosave import AutosaveMixin
 from src.gui.dialogs.reset_dialog import ResetDialog
+from src.gui.liquid.base_controls import IOSSectionHeader
 from src.gui.logger import get_logger
 from src.gui.notifications import notify
 from src.gui.qml_support import QmlWindow
@@ -1746,7 +1746,6 @@ class ApplyMixin(_WindowBase):
             except Exception:
                 pass
         self._schedule_device_event_refresh()
-        self.ios_home.apply_btn.setText('Apply Changes')
         self.ios_home.apply_btn.setEnabled(
             not (self.apply_in_progress or getattr(self, '_cache_restore_in_progress', False)))
 
@@ -1907,7 +1906,6 @@ class ApplyMixin(_WindowBase):
         if experience is not None:
             experience.restore_button.setDisabled(
                 disabled or self.apply_in_progress or getattr(self, '_cache_restore_in_progress', False))
-            self.ios_home.apply_btn.setText('Apply Changes')
             self.ios_home.apply_btn.setEnabled(
                 not (self.apply_in_progress or getattr(self, '_cache_restore_in_progress', False)))
         self.ios_home.set_operation_busy(self.apply_in_progress or getattr(self, "_cache_restore_in_progress", False))

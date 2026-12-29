@@ -2,7 +2,7 @@
 // Context properties set by src/gui/dialogs/log_viewer.py:
 //   themePalette, logViewerController (logText/statusText/follow), titleText,
 //   pathText, searchPlaceholder, levelLabels, levelRanks, liveText,
-//   followTooltip, emptyText, monoFamily, reloadText, reloadTooltip,
+//   followTooltip, emptyText, noMatchesText, hasLogLines, monoFamily, reloadText, reloadTooltip,
 //   openFileText, openFileTooltip, openFolderText, openFolderTooltip,
 //   copyText, copyTooltip, diagnosticsText, closeText.
 
@@ -13,6 +13,33 @@ import QtQuick.Layouts
 Rectangle {
     id: root
     color: themePalette.bg
+
+    component LogAction: Button {
+        property string hint: ""
+        implicitWidth: label.implicitWidth + (highlighted ? 32 : 24)
+        implicitHeight: 38
+        hoverEnabled: true
+        ToolTip.visible: hovered && hint.length > 0
+        ToolTip.text: hint
+        background: Rectangle {
+            radius: 12
+            color: parent.highlighted
+                   ? (parent.hovered ? themePalette.accentHover : themePalette.accent)
+                   : (parent.hovered ? themePalette.surfaceHover : themePalette.card)
+            border.width: parent.highlighted ? 0 : 1
+            border.color: themePalette.border
+        }
+        contentItem: Text {
+            id: label
+            text: parent.text
+            color: parent.highlighted ? themePalette.onAccent : themePalette.text
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            font.pixelSize: 13
+            font.weight: Font.DemiBold
+        }
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -146,7 +173,10 @@ Rectangle {
             Text {
                 anchors.centerIn: parent
                 visible: logViewerController.logText.length === 0
-                text: emptyText
+                text: hasLogLines ? noMatchesText : emptyText
+                width: parent.width - 24
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
                 color: themePalette.muted
                 font.pixelSize: 13
             }
@@ -159,173 +189,47 @@ Rectangle {
             font.pixelSize: 12
         }
 
-        // ----- action buttons -----
+        // Keep Close reachable while translated action labels wrap.
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
 
-            Rectangle {
-                Layout.preferredWidth: reloadLabel.implicitWidth + 24
-                Layout.preferredHeight: 38
-                radius: 12
-                color: reloadHover.containsMouse
-                       ? themePalette.surfaceHover : themePalette.card
-                border.width: 1
-                border.color: themePalette.border
-
-                Text {
-                    id: reloadLabel
-                    anchors.centerIn: parent
+            Flow {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 0
+                Layout.preferredHeight: childrenRect.height
+                spacing: 8
+                LogAction {
                     text: reloadText
-                    color: themePalette.text
-                    font.pixelSize: 13
-                    font.weight: Font.DemiBold
-                }
-                ToolTip.visible: reloadHover.containsMouse
-                ToolTip.text: reloadTooltip
-                MouseArea {
-                    id: reloadHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
+                    hint: reloadTooltip
                     onClicked: logViewerController.reload()
                 }
-            }
-
-            Rectangle {
-                Layout.preferredWidth: openFileLabel.implicitWidth + 24
-                Layout.preferredHeight: 38
-                radius: 12
-                color: openFileHover.containsMouse
-                       ? themePalette.surfaceHover : themePalette.card
-                border.width: 1
-                border.color: themePalette.border
-
-                Text {
-                    id: openFileLabel
-                    anchors.centerIn: parent
+                LogAction {
                     text: openFileText
-                    color: themePalette.text
-                    font.pixelSize: 13
-                    font.weight: Font.DemiBold
-                }
-                ToolTip.visible: openFileHover.containsMouse
-                ToolTip.text: openFileTooltip
-                MouseArea {
-                    id: openFileHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
+                    hint: openFileTooltip
                     onClicked: logViewerController.openFile()
                 }
-            }
-
-            Rectangle {
-                Layout.preferredWidth: openFolderLabel.implicitWidth + 24
-                Layout.preferredHeight: 38
-                radius: 12
-                color: openFolderHover.containsMouse
-                       ? themePalette.surfaceHover : themePalette.card
-                border.width: 1
-                border.color: themePalette.border
-
-                Text {
-                    id: openFolderLabel
-                    anchors.centerIn: parent
+                LogAction {
                     text: openFolderText
-                    color: themePalette.text
-                    font.pixelSize: 13
-                    font.weight: Font.DemiBold
-                }
-                ToolTip.visible: openFolderHover.containsMouse
-                ToolTip.text: openFolderTooltip
-                MouseArea {
-                    id: openFolderHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
+                    hint: openFolderTooltip
                     onClicked: logViewerController.openFolder()
                 }
-            }
-
-            Rectangle {
-                Layout.preferredWidth: copyLabel.implicitWidth + 24
-                Layout.preferredHeight: 38
-                radius: 12
-                color: copyHover.containsMouse
-                       ? themePalette.surfaceHover : themePalette.card
-                border.width: 1
-                border.color: themePalette.border
-
-                Text {
-                    id: copyLabel
-                    anchors.centerIn: parent
+                LogAction {
                     text: copyText
-                    color: themePalette.text
-                    font.pixelSize: 13
-                    font.weight: Font.DemiBold
-                }
-                ToolTip.visible: copyHover.containsMouse
-                ToolTip.text: copyTooltip
-                MouseArea {
-                    id: copyHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
+                    hint: copyTooltip
                     onClicked: logViewerController.copyVisible()
                 }
-            }
-
-            Rectangle {
-                Layout.preferredWidth: diagnosticsLabel.implicitWidth + 24
-                Layout.preferredHeight: 38
-                radius: 12
-                color: diagnosticsHover.containsMouse
-                       ? themePalette.surfaceHover : themePalette.card
-                border.width: 1
-                border.color: themePalette.border
-
-                Text {
-                    id: diagnosticsLabel
-                    anchors.centerIn: parent
+                LogAction {
                     text: diagnosticsText
-                    color: themePalette.text
-                    font.pixelSize: 13
-                    font.weight: Font.DemiBold
-                }
-                MouseArea {
-                    id: diagnosticsHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
                     onClicked: logViewerController.exportDiagnostics()
                 }
             }
 
-            Item { Layout.fillWidth: true }
-
-            Rectangle {
-                Layout.preferredWidth: closeLabel.implicitWidth + 32
-                Layout.preferredHeight: 38
-                radius: 12
-                color: closeHover.containsMouse
-                       ? themePalette.accentHover : themePalette.accent
-
-                Text {
-                    id: closeLabel
-                    anchors.centerIn: parent
-                    text: closeText
-                    color: themePalette.onAccent
-                    font.pixelSize: 13
-                    font.weight: Font.DemiBold
-                }
-                MouseArea {
-                    id: closeHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: logViewerController.closeDialog()
-                }
+            LogAction {
+                Layout.alignment: Qt.AlignBottom
+                highlighted: true
+                text: closeText
+                onClicked: logViewerController.closeDialog()
             }
         }
     }

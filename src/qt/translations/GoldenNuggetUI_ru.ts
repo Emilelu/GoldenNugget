@@ -2799,6 +2799,322 @@ They will NOT be loaded, so applying may not match the preset's intended state.<
             <source>TemplateBuild makes switches, sliders and lists without writing JSON</source>
             <translation>TemplateBuild создаёт переключатели, слайдеры и списки без ручного JSON</translation>
         </message>
+        <message>
+            <source>Interface</source>
+            <translation>Интерфейс</translation>
+        </message>
+        <message>
+            <source>Tap anywhere on cards to toggle switches</source>
+            <translation>Переключать параметр нажатием в любом месте карточки</translation>
+        </message>
+        <message>
+            <source>Enable incompatible tweaks</source>
+            <translation>Разрешить несовместимые твики</translation>
+        </message>
+        <message>
+            <source>Support</source>
+            <translation>Поддержка</translation>
+        </message>
+        <message>
+            <source>Restore Data From Backup?</source>
+            <translation>Восстановить данные из резервной копии?</translation>
+        </message>
+        <message>
+            <source>This restores photos, messages, contacts and settings from the last protective backup on this computer.
+
+Applied tweaks and GoldenNugget wallpapers are KEPT.
+
+Make sure the iPhone is connected, unlocked and awake, then do you want to continue?</source>
+            <translation>Фотографии, сообщения, контакты и настройки будут восстановлены из последней защитной копии на этом компьютере.
+
+Применённые твики и обои GoldenNugget сохранятся.
+
+Убедитесь, что iPhone подключён, разблокирован и экран включён. Продолжить?</translation>
+        </message>
+        <message>
+            <source>Select PosterBoard database</source>
+            <translation>Выберите базу данных PosterBoard</translation>
+        </message>
+        <message>
+            <source>No settings match your search.</source>
+            <translation>По этому запросу настроек не найдено.</translation>
+        </message>
+        <message>
+            <source>Enable Fast Backup Cache?</source>
+            <translation>Включить быстрый кэш резервных копий?</translation>
+        </message>
+        <message>
+            <source>WARNING: The cached backup feature is experimental and, when it fails, can leave your device without wallpaper data or on the Setup screen.
+
+Enable the fast backup cache anyway?</source>
+            <translation>Внимание! Быстрый кэш резервных копий — экспериментальная функция. При сбое устройство может потерять данные обоев или остаться на экране первоначальной настройки.
+
+Всё равно включить быстрый кэш?</translation>
+        </message>
+        <message>
+            <source>Connect your device, then select it from the device list.</source>
+            <translation>Подключите устройство и выберите его в списке.</translation>
+        </message>
+        <message>
+            <source>Restart GoldenNugget</source>
+            <translation>Перезапуск GoldenNugget</translation>
+        </message>
+        <message>
+            <source>Your data was moved. Restart GoldenNugget to use the new folder.</source>
+            <translation>Данные перенесены. Перезапустите GoldenNugget, чтобы перейти на новую папку.</translation>
+        </message>
+        <message>
+            <source>Could not open database</source>
+            <translation>Не удалось открыть базу данных</translation>
+        </message>
+        <message>
+            <source>Choose a valid PosterBoard database (.sqlite3).</source>
+            <translation>Выберите корректную базу данных PosterBoard (.sqlite3).</translation>
+        </message>
+        <message>
+            <source>GoldenNugget Mobile Helper</source>
+            <translation>Помощник GoldenNugget Mobile</translation>
+        </message>
+        <message>
+            <source>Install GoldenNugget Mobile on the iPhone and export the pairing file into it.</source>
+            <translation>Установите GoldenNugget Mobile на iPhone и передайте в приложение файл сопряжения.</translation>
+        </message>
+        <message>
+            <source>Could not reset pairing. Reconnect the device and try again.</source>
+            <translation>Не удалось сбросить сопряжение. Подключите устройство заново и повторите попытку.</translation>
+        </message>
+        <message>
+            <source>Choose a readable PosterBoard database (.sqlite3) and try again.</source>
+            <translation>Выберите доступный для чтения файл базы данных PosterBoard (.sqlite3) и повторите попытку.</translation>
+        </message>
+        <message>
+            <source>Move User Data</source>
+            <translation>Перенос пользовательских данных</translation>
+        </message>
+        <message>
+            <source>Presets, wallpapers, backups and history are still in the old GoldenNugget folder. Move them into the new one.</source>
+            <translation>Пресеты, обои, резервные копии и история остались в старой папке GoldenNugget. Перенесите их в новую папку.</translation>
+        </message>
+        <message>
+            <source>Move Now</source>
+            <translation>Перенести сейчас</translation>
+        </message>
+        <message>
+            <source>Migrate</source>
+            <translation>Перенести</translation>
+        </message>
+        <message>
+            <source>Move your data</source>
+            <translation>Перенос данных</translation>
+        </message>
+        <message>
+            <source>GoldenNugget keeps its files in a new folder. Move the existing ones to keep your presets, wallpapers and backups. You can also do this later in Settings &gt; Backup.</source>
+            <translation>GoldenNugget теперь хранит файлы в новой папке. Перенесите туда пресеты, обои и резервные копии. Это можно сделать позже в разделе «Настройки» → «Резервное копирование».</translation>
+        </message>
+        <message>
+            <source>{0} · {1} item(s)</source>
+            <translation>{0} · объектов: {1}</translation>
+        </message>
+        <message>
+            <source>Migrating…</source>
+            <translation>Перенос…</translation>
+        </message>
+        <message>
+            <source>Moving your files…</source>
+            <translation>Перенос файлов…</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Повторить</translation>
+        </message>
+        <message>
+            <source>Some files could not be moved. They are still in the old folder.</source>
+            <translation>Часть файлов не удалось перенести. Они остались в старой папке.</translation>
+        </message>
+        <message>
+            <source>Migration cancelled.</source>
+            <translation>Перенос отменён.</translation>
+        </message>
+        <message>
+            <source>Moving {0}…</source>
+            <translation>Перенос файла {0}…</translation>
+        </message>
+        <message>
+            <source>Moved {0} of {1} files.</source>
+            <translation>Перенесено файлов: {0} из {1}.</translation>
+        </message>
+        <message>
+            <source>Apply Changes</source>
+            <translation>Применить изменения</translation>
+        </message>
+        <message>
+            <source>Restore Changes</source>
+            <translation>Отменить изменения</translation>
+        </message>
+        <message>
+            <source>Restore Status</source>
+            <translation>Ход восстановления</translation>
+        </message>
+        <message>
+            <source>Mobile</source>
+            <translation>Мобильная версия</translation>
+        </message>
+        <message>
+            <source>Companion app for your iPhone</source>
+            <translation>Приложение для iPhone</translation>
+        </message>
+        <message>
+            <source>Supervision</source>
+            <translation>Режим надзора</translation>
+        </message>
+        <message>
+            <source>MDM Tweaks for personal device</source>
+            <translation>Настройки MDM для личного устройства</translation>
+        </message>
+        <message>
+            <source>Outdated version</source>
+            <translation>Версия устарела</translation>
+        </message>
+        <message>
+            <source>Up to date!</source>
+            <translation>Установлена последняя версия</translation>
+        </message>
+        <message>
+            <source>AutoSave</source>
+            <translation>Автосохранение</translation>
+        </message>
+        <message>
+            <source>Animated wallpapers &amp; video</source>
+            <translation>Анимированные обои и видео</translation>
+        </message>
+        <message>
+            <source>Connect an iPhone</source>
+            <translation>Подключите iPhone</translation>
+        </message>
+        <message>
+            <source>Your version is not supported</source>
+            <translation>Эта версия не поддерживается</translation>
+        </message>
+        <message>
+            <source>Loading… Please Wait</source>
+            <translation>Загрузка… Подождите</translation>
+        </message>
+        <message>
+            <source>+ Import Templates</source>
+            <translation>+ Импорт шаблонов</translation>
+        </message>
+        <message>
+            <source>Close Anyway</source>
+            <translation>Всё равно закрыть</translation>
+        </message>
+        <message>
+            <source>Waiting for device after reboot…</source>
+            <translation>Ожидание устройства после перезагрузки…</translation>
+        </message>
+        <message>
+            <source>Did you know that GoldenNugget has a mobile version?
+
+You can use it right on your iPhone without even touching the PC.</source>
+            <translation>У GoldenNugget есть мобильная версия.
+
+Ею можно пользоваться прямо на iPhone без компьютера.</translation>
+        </message>
+        <message>
+            <source>Password</source>
+            <translation>Пароль</translation>
+        </message>
+        <message>
+            <source>Need your attention</source>
+            <translation>Требуется ваше внимание</translation>
+        </message>
+        <message>
+            <source>The device rebooted while applying tweaks. Unlock it and keep it connected.</source>
+            <translation>Устройство перезагрузилось при применении твиков. Разблокируйте его и оставьте подключённым.</translation>
+        </message>
+        <message>
+            <source>and {0} more</source>
+            <translation>и ещё {0}</translation>
+        </message>
+        <message>
+            <source>Install</source>
+            <translation>Установить</translation>
+        </message>
+        <message>
+            <source>Later</source>
+            <translation>Позже</translation>
+        </message>
+        <message>
+            <source>Don't show me this again</source>
+            <translation>Больше не показывать</translation>
+        </message>
+        <message>
+            <source>No matches. Change the search text or log level.</source>
+            <translation>Совпадений нет. Измените запрос или уровень журнала.</translation>
+        </message>
+        <message>
+            <source>Connect device</source>
+            <translation>Подключите устройство</translation>
+        </message>
+        <message>
+            <source>More</source>
+            <translation>Ещё</translation>
+        </message>
+        <message>
+            <source>Your presets</source>
+            <translation>Ваши пресеты</translation>
+        </message>
+        <message>
+            <source>Manage all presets →</source>
+            <translation>Управление пресетами →</translation>
+        </message>
+        <message>
+            <source>Save a preset to keep a configuration here.</source>
+            <translation>Сохраните настройки как пресет, чтобы он появился здесь.</translation>
+        </message>
+        <message>
+            <source>Device disconnected</source>
+            <translation>Устройство отключено</translation>
+        </message>
+        <message>
+            <source>Reconnect your device to apply changes.</source>
+            <translation>Снова подключите устройство, чтобы применить изменения.</translation>
+        </message>
+        <message>
+            <source>Update available</source>
+            <translation>Доступно обновление</translation>
+        </message>
+        <message>
+            <source>A new GoldenNugget version is available.</source>
+            <translation>Доступна новая версия GoldenNugget.</translation>
+        </message>
+        <message>
+            <source>Update</source>
+            <translation>Обновить</translation>
+        </message>
+        <message>
+            <source>Passcode Theme</source>
+            <translation>Тема код-пароля</translation>
+        </message>
+        <message>
+            <source>Live</source>
+            <translation>Автообновление</translation>
+        </message>
+        <message>
+            <source>No log output yet.</source>
+            <translation>В журнале пока нет записей.</translation>
+        </message>
+        <message>
+            <source>Reset Device Pairing</source>
+            <translation>Сбросить сопряжение с устройством</translation>
+        </message>
+        <message>
+            <source>Auto Reboot After Applying</source>
+            <translation>Перезагружать устройство после применения</translation>
+        </message>
+        <message>
+            <source>Apply automatic safety rules (warns on dangerous features)</source>
+            <translation>Автоматически проверять безопасность и предупреждать об опасных функциях</translation>
+        </message>
     </context>
     <context>
         <name>ApplyPreview</name>
@@ -3117,6 +3433,10 @@ They will NOT be loaded, so applying may not match the preset's intended state.<
         <message>
             <source>Nugget translation contributors</source>
             <translation>Участники перевода Nugget</translation>
+        </message>
+        <message>
+            <source>Developers</source>
+            <translation>Разработчики</translation>
         </message>
     </context>
     <context>

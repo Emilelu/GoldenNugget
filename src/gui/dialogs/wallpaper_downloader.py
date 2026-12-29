@@ -32,9 +32,10 @@ from PySide6.QtCore import (
 )
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
-from src.controllers.wallpaper_api import Wallpaper, register_source, CustomRepoSource
+from src.controllers.wallpaper_api import CustomRepoSource, Wallpaper, register_source
 from src.controllers.wallpaper_repo import (
     RepoError,
+    _stem,
     add_custom_source,
     custom_source_id,
     join_ref,
@@ -48,7 +49,6 @@ from src.controllers.wallpaper_repo import (
     resolve_ref,
     set_custom_source_name,
     source_label,
-    _stem,
 )
 from src.gui.qml_support import QmlPage
 from src.tweaks.tweaks import TweakID, tweaks

@@ -18,6 +18,8 @@ Item {
     property rect dockGeometry: Qt.rect(dock.x, dock.y, dock.width, dock.height)
     property Item backdrop: null
     // Device entry: the first dock item, opening the device drawer.
+    property string moreLabel: ""
+    property string settingsLabel: ""
     property string deviceLabel: "Connect device"
     property string deviceIcon: ""
     property bool deviceConnected: false
@@ -280,13 +282,13 @@ Item {
             UtilityEntry {
                 id: horizontalMore
                 objectName: "moreDockEntry"
-                label: "More"
+                label: root.moreLabel
                 iconPath: ":/icon/globe.svg"
                 onActivated: root.moreRequested()
             }
 
             UtilityEntry {
-                label: "Settings"
+                label: root.settingsLabel
                 iconPath: ":/icon/gear.svg"
                 onActivated: root.settingsRequested()
             }
@@ -308,13 +310,13 @@ Item {
             UtilityEntry {
                 id: verticalMore
                 objectName: "moreDockEntry"
-                label: "More"
+                label: root.moreLabel
                 iconPath: ":/icon/globe.svg"
                 onActivated: root.moreRequested()
             }
 
             UtilityEntry {
-                label: "Settings"
+                label: root.settingsLabel
                 iconPath: ":/icon/gear.svg"
                 onActivated: root.settingsRequested()
             }

@@ -3,7 +3,15 @@
 
 import json
 
-from PySide6.QtCore import Property, QCoreApplication, QObject, Qt, Signal, Slot, QThread
+from PySide6.QtCore import (
+    Property,
+    QCoreApplication,
+    QObject,
+    Qt,
+    QThread,
+    Signal,
+    Slot,
+)
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from src.controllers.wallpaper_validation import validate_wallpaper, validation_text

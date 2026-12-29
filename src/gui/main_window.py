@@ -236,45 +236,7 @@ class MainWindow(QtWidgets.QMainWindow, DeviceBarMixin, SettingsMixin,
 
         self.ios_nav = NavBar(self.ios_pages.qml_engine(), "", on_back=self._go_back)
         self.ios_pages.mount_nav(self.ios_nav.item)
-        self._ios_page_titles = {
-            0: "GoldenNugget",
-            1: QtCore.QCoreApplication.translate("Nugget", "Tweaks"),
-            2: "PosterBoard",
-            3: QtCore.QCoreApplication.translate("Nugget", "Daemons"),
-            4: QtCore.QCoreApplication.translate("Nugget", "Settings"),
-            5: QCoreApplication.translate("Nugget", "Status Bar"),
-            6: QCoreApplication.translate("Nugget", "Apply"),
-            7: QtCore.QCoreApplication.translate("Nugget", "SpringBoard"),
-            8: QtCore.QCoreApplication.translate("Nugget", "Internal"),
-            9: QtCore.QCoreApplication.translate("Nugget", "Liquid Glass"),
-            10: QtCore.QCoreApplication.translate("Nugget", "Icon Themes"),
-            11: QCoreApplication.translate("Nugget", "Passcode Theme"),
-            12: QCoreApplication.translate("Nugget", "Presets"),
-            13: QCoreApplication.translate("Nugget", "Community Catalog"),
-            14: QCoreApplication.translate("Nugget", "Templates"),
-            15: QCoreApplication.translate("Nugget", "Supervision"),
-            16: QCoreApplication.translate("Nugget", "Mobile"),
-        }
-        self._nav_right_actions = {
-            # Resolved lazily: the action belongs to a page that may not be
-            # built yet (see _reserve_page). The lambda CALLS the page's
-            # method — returning the bound method instead invoked nothing and
-            # left every header button silently dead. A page may register a
-            # single (text, callback) pair or a tuple of them, drawn left to
-            # right; a third element, "danger", paints it in the error colour.
-            2: (
-                (QCoreApplication.translate("Nugget", "Reset PosterBoard"),
-                 lambda: self.ios_posterboard._reset_posterboard(), "danger"),
-                (QCoreApplication.translate("Nugget", "+ Add Tendies"),
-                 lambda: self.ios_posterboard.show_add_tendies_dialog()),
-            ),
-            14: (QCoreApplication.translate("Nugget", "+ Import Templates"),
-                 lambda: self.ios_templates.show_add_templates_dialog()),
-            11: (QCoreApplication.translate("Nugget", "+ Theme"),
-                 lambda: self.ios_passthemes.choose_theme_dialog()),
-            10: (QCoreApplication.translate("Nugget", "Reset Icon Themes"),
-                 lambda: self.ios_iconthemes._reset_themes(), "danger"),
-        }
+        self._set_navigation_labels()
         self.ios_pages.currentChanged.connect(self._update_shared_nav)
         # QStackedWidget starts on index 0 without emitting currentChanged, so
         # the shared header would keep its default visible state on the
@@ -357,6 +319,52 @@ class MainWindow(QtWidgets.QMainWindow, DeviceBarMixin, SettingsMixin,
         self._control_prewarm.setSingleShot(True)
         self._control_prewarm.timeout.connect(self._prewarm_control_pages)
         self._control_prewarm.start(1200)
+
+    def retranslate_navigation(self):
+        self.bottom_navigation.retranslate()
+        self._set_navigation_labels()
+        self._update_shared_nav(self.ios_pages.currentIndex())
+
+    def _set_navigation_labels(self):
+        self._ios_page_titles = {
+            0: "GoldenNugget",
+            1: QtCore.QCoreApplication.translate("Nugget", "Tweaks"),
+            2: "PosterBoard",
+            3: QtCore.QCoreApplication.translate("Nugget", "Daemons"),
+            4: QtCore.QCoreApplication.translate("Nugget", "Settings"),
+            5: QCoreApplication.translate("Nugget", "Status Bar"),
+            6: QCoreApplication.translate("Nugget", "Apply"),
+            7: QtCore.QCoreApplication.translate("Nugget", "SpringBoard"),
+            8: QtCore.QCoreApplication.translate("Nugget", "Internal"),
+            9: QtCore.QCoreApplication.translate("Nugget", "Liquid Glass"),
+            10: QtCore.QCoreApplication.translate("Nugget", "Icon Themes"),
+            11: QCoreApplication.translate("Nugget", "Passcode Theme"),
+            12: QCoreApplication.translate("Nugget", "Presets"),
+            13: QCoreApplication.translate("Nugget", "Community Catalog"),
+            14: QCoreApplication.translate("Nugget", "Templates"),
+            15: QCoreApplication.translate("Nugget", "Supervision"),
+            16: QCoreApplication.translate("Nugget", "Mobile"),
+        }
+        self._nav_right_actions = {
+            # Resolved lazily: the action belongs to a page that may not be
+            # built yet (see _reserve_page). The lambda CALLS the page's
+            # method — returning the bound method instead invoked nothing and
+            # left every header button silently dead. A page may register a
+            # single (text, callback) pair or a tuple of them, drawn left to
+            # right; a third element, "danger", paints it in the error colour.
+            2: (
+                (QCoreApplication.translate("Nugget", "Reset PosterBoard"),
+                 lambda: self.ios_posterboard._reset_posterboard(), "danger"),
+                (QCoreApplication.translate("Nugget", "+ Add Tendies"),
+                 lambda: self.ios_posterboard.show_add_tendies_dialog()),
+            ),
+            14: (QCoreApplication.translate("Nugget", "+ Import Templates"),
+                 lambda: self.ios_templates.show_add_templates_dialog()),
+            11: (QCoreApplication.translate("Nugget", "+ Theme"),
+                 lambda: self.ios_passthemes.choose_theme_dialog()),
+            10: (QCoreApplication.translate("Nugget", "Reset Icon Themes"),
+                 lambda: self.ios_iconthemes._reset_themes(), "danger"),
+        }
 
     def _prewarm_control_pages(self):
         if not self.isVisible() or QtWidgets.QApplication.activeModalWidget() is not None:

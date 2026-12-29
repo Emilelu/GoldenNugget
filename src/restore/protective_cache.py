@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Optional
 
 from simpleidevice.lockdown import LockdownClient
+
 from src.exceptions.nugget_exception import NuggetException
 from src.restore.inject import _is_encrypted_backup, _validate_sqlite_db
 from src.restore.storage import cache_base as _cache_base

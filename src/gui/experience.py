@@ -2,7 +2,7 @@
 
 import time
 
-from PySide6.QtCore import QEvent, QObject, QRect, Qt, QTimer
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, QRect, Qt, QTimer
 from PySide6.QtWidgets import (
     QAbstractButton,
     QApplication,
@@ -20,6 +20,10 @@ from src.gui.notifications import notify
 from src.gui.theme import ColorThemeManager
 
 _DEVICE_NAMES: dict | None = None
+
+
+def _tr(text):
+    return QCoreApplication.translate("Nugget", text)
 
 
 def _device_display_names() -> dict:
@@ -73,13 +77,11 @@ class LiquidExperience(QObject):
     def _clean_home(self):
         home=self.home
         home.configure_experience()
-        home.support_panel.title.setText('Developers')
         home.catalog_card.setMinimumHeight(58)
         home.catalog_card.show()
         home.mobile_row.show()
-        home.apply_btn.setText('Apply Changes')
-        home.apply_btn.setAccessibleName('Apply Changes')
-        home.apply_btn.setToolTip('Apply Changes')
+        home.apply_btn.setAccessibleName(home.apply_btn.text())
+        home.apply_btn.setToolTip(home.apply_btn.text())
         try:
             home.apply_btn.clicked.disconnect(home.open_apply_classic)
         except (RuntimeError, TypeError):
@@ -211,16 +213,15 @@ class LiquidExperience(QObject):
         # Cached table: this used to import the model list and scan it on every
         # 500 ms tick.
         name=_device_display_names().get(model,model)
-        label=name or ('Device' if uid else 'Connect device')
         dock=getattr(self.window,'bottom_navigation',None)
         if dock is not None:
-            dock.set_device_state(label,bool(uid))
+            dock.set_device_state(name,bool(uid))
         self.position_device()
         self.device.refresh()
         if uid and uid!=self.last_device:
             self.arrival()
         if self.last_device and not uid and not self.window.bottom_navigation.operation_active():
-            notify('Device disconnected','Reconnect your device to apply changes.')
+            notify(_tr("Device disconnected"), _tr("Reconnect your device to apply changes."))
         self.last_device=uid
         if self.home._update_available is True and not self.update_shown:
             self.update_shown=True
@@ -234,7 +235,7 @@ class LiquidExperience(QObject):
         dock=getattr(self.window,'bottom_navigation',None)
         card=getattr(dock,'bottom_card',None)
         if card is None:
-            notify('Update available','A new GoldenNugget version is available.',
+            notify(_tr("Update available"), _tr("A new GoldenNugget version is available."),
                    self.home._show_update_info)
             return
 
@@ -243,9 +244,9 @@ class LiquidExperience(QObject):
                 self.home._show_update_info()
 
         card.show_card(
-            title='Update available',
-            placeholder='A new GoldenNugget version is available.',
-            buttons=[{'label': 'Update'}, {'label': 'Later'}],
+            title=_tr("Update available"),
+            placeholder=_tr("A new GoldenNugget version is available."),
+            buttons=[{'label': _tr("Update")}, {'label': _tr("Later")}],
             on_choice=_choice,
         )
 

@@ -115,10 +115,11 @@ def filter_lines(lines: list[str], min_rank: int, needle: str) -> list[str]:
     It is lowercased here so the caller cannot get the case handling wrong.
     """
     needle = needle.strip().lower()
-    if min_rank <= 0 and not needle:
-        return lines
+    if min_rank <= 0:
+        # The default "All" view needs no level parsing, even during search.
+        return [line for line in lines if needle in line.lower()] if needle else lines
     out = []
-    keep_previous = min_rank <= 0
+    keep_previous = False
     for line in lines:
         rank = record_rank(line)
         if rank:
@@ -225,6 +226,7 @@ class LogViewerDialog(QmlWindow):
         self._path = get_log_path()
         self._offset = 0
         self._buffer = ""
+        self._lines: list[str] = []
         self._search_text = ""
         self._level_rank = 0
         self._controller = _LogViewerController(self)
@@ -246,6 +248,9 @@ class LogViewerDialog(QmlWindow):
                 "liveText": QCoreApplication.translate("Nugget", "Live"),
                 "followTooltip": QCoreApplication.translate(
                     "Nugget", "Keep scrolling to the newest lines as they are written"),
+                "hasLogLines": False,
+                "noMatchesText": QCoreApplication.translate(
+                    "Nugget", "No matches. Change the search text or log level."),
                 "emptyText": QCoreApplication.translate("Nugget", "No log output yet."),
                 "monoFamily": _monospace_font().family(),
                 "reloadText": QCoreApplication.translate("Nugget", "Reload"),
@@ -308,21 +313,24 @@ class LogViewerDialog(QmlWindow):
         self._buffer, self._offset = snapshot.text, snapshot.offset
         if not snapshot.available:
             self._last_buffer = None
-            self._render([])
-            self._update_status(0)
+            self._lines = []
+            self._render()
             return
         if getattr(self, "_last_buffer", None) == self._buffer:
             self._update_status(getattr(self, "_last_shown", 0))
             return
         self._last_buffer = self._buffer
-        self._render(self._buffer.splitlines()[-MAX_LINES:])
+        self._lines = self._buffer.splitlines()[-MAX_LINES:]
+        self._render()
 
-    def _render(self, lines: list[str]):
-        shown = filter_lines(lines, self._level_rank, self._search_text)
+    def _render(self):
+        if bool(self._lines) != getattr(self, "_has_lines", False):
+            self._has_lines = bool(self._lines)
+            self.set_property("hasLogLines", self._has_lines)
+        shown = filter_lines(self._lines, self._level_rank, self._search_text)
         text = "\n".join(shown)
         old_text = getattr(self, "_rendered_text", None)
         self._last_shown = len(shown)
-        self._buffer_line_count = len(lines)
         if text == old_text:
             self._update_status(len(shown))
             return
@@ -332,25 +340,21 @@ class LogViewerDialog(QmlWindow):
 
     def _set_search(self, text: str):
         self._search_text = text or ""
-        self._reapply()
+        self._render()
 
     def _set_level(self, index: int):
         if 0 <= index < len(_LEVEL_CHOICES):
             self._level_rank = _LEVEL_CHOICES[index][1]
-        self._reapply()
-
-    def _reapply(self):
-        """Level/search changed: re-filter what is already buffered."""
-        self._render(self._buffer.splitlines())
+        self._render()
 
     def _update_status(self, shown: int):
         try:
             size = os.path.getsize(self._path)
         except OSError:
             size = 0
-        if shown:
+        if self._lines:
             status = QCoreApplication.translate("Nugget", "{0} of {1} lines  -  {2} KB on disk").format(
-                f"{shown:,}", f"{getattr(self, '_buffer_line_count', 0):,}",
+                f"{shown:,}", f"{len(self._lines):,}",
                 f"{size // 1024:,}")
         else:
             status = QCoreApplication.translate("Nugget", "Empty log  -  {0} KB on disk").format(
