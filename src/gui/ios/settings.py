@@ -185,21 +185,6 @@ class IOSSettingsPage(SettingsListView):
 
         # --- Interface ---
         self._add_section(_tr("Interface"))
-        self._add_switch(
-            "click_anywhere", _tr("Tap anywhere on cards to toggle switches"),
-            settings.value("tweak_click_anywhere", False, type=bool))
-
-        # --- Safety ---
-        self._add_section(_tr("Safety"))
-        self._add_switch(
-            "hotload", _tr("Apply automatic safety rules (warns on dangerous features)"),
-            self._hotload.is_enabled())
-        self._add_switch(
-            "incompatible_tweaks", _tr("Enable incompatible tweaks"),
-            settings.value("enable_incompatible_tweaks", False, type=bool))
-
-        # --- App Language ---
-        self._add_section(_tr("App Language"))
         language_options = []
         for language, code in available_languages.items():
             self.lang_indexes.append(code)
@@ -216,11 +201,25 @@ class IOSSettingsPage(SettingsListView):
             COMBO, key="language", title=_tr("App Language"),
             options=language_options,
             value=language_options[lang_index] if language_options else ""))
+        self._add_switch(
+            "click_anywhere", _tr("Tap anywhere on cards to toggle switches"),
+            settings.value("tweak_click_anywhere", False, type=bool))
+
+        # --- Safety ---
+        self._add_section(_tr("Safety"))
+        self._add_switch(
+            "hotload", _tr("Apply automatic safety rules (warns on dangerous features)"),
+            self._hotload.is_enabled())
+        self._add_switch(
+            "incompatible_tweaks", _tr("Enable incompatible tweaks"),
+            settings.value("enable_incompatible_tweaks", False, type=bool))
 
         # --- Device ---
         self._add_section(_tr("Device"))
         self._add_switch(
             "auto_reboot", _tr("Auto Reboot After Applying"), pref.auto_reboot)
+        self._add_switch(
+            "skip_setup", _tr("Skip Setup * (non-exploit files only)"), pref.skip_setup)
         self._add(SettingsRow(
             ACTION, key="reset_pairing", title=_tr("Reset Device Pairing")))
         self._add(SettingsRow(
@@ -259,11 +258,6 @@ class IOSSettingsPage(SettingsListView):
             subtitle=_tr(
                 "Restore photos, messages, contacts and settings from the last "
                 "protective backup. Applied tweaks and wallpapers are kept.")))
-
-        # --- Setup ---
-        self._add_section(_tr("Setup"))
-        self._add_switch(
-            "skip_setup", _tr("Skip Setup * (non-exploit files only)"), pref.skip_setup)
 
         # --- Advanced (collapsed) ---
         self._add(SettingsRow(
@@ -314,7 +308,6 @@ class IOSSettingsPage(SettingsListView):
         # --- Support / About ---
         self._add_section(_tr("Support"))
         self._add(SettingsRow(ACTION, key="app_log", title=_tr("App Log")))
-        self._add_section(_tr("About"))
         self._add(SettingsRow(ACTION, key="about", title=_tr("About GoldenNugget")))
 
     def _rebuild_rows(self) -> None:
