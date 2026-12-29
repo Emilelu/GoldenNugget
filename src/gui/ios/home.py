@@ -7,6 +7,7 @@ already QML-hosted cards (device preview, details, progress, support).
 """
 
 import time
+from functools import cached_property
 
 from PySide6.QtCore import (
     Property,
@@ -546,16 +547,11 @@ class IOSHomePage(QmlPage):
         self.picker_details = DeviceDetailsWidget(window, self)
         self._mount(self.picker_details, "pickerDetailsSlot")
 
-        from src.gui.ios.support_panel import CommunityLinks, SupportPanel
+        from src.gui.ios.support_panel import CommunityLinks
         self.community_links = CommunityLinks(self, engine=engine)
         self._mount(self.community_links, "linksSlot")
         self.device_details.selection_counts_changed.connect(
             self.community_links.set_counts)
-        self.support_panel = SupportPanel(
-            self, links=self.community_links, engine=engine)
-        self._mount(self.support_panel, "supportSlot",
-                    height=lambda: self.support_panel._content_height)
-        self.support_panel.contentHeightChanged.connect(self._sync_support_slot)
         self._set_action_labels()
 
         from src.gui.ios.restore_progress import RestoreProgressCard
@@ -588,7 +584,6 @@ class IOSHomePage(QmlPage):
         self._retheme()
         self.update_device_info()
         self.refresh_preset_widget()
-        QTimer.singleShot(0, self.refresh_catalog_badge)
 
     # ---------- QML plumbing ----------
 
@@ -629,6 +624,16 @@ class IOSHomePage(QmlPage):
         slot = self._slot("cardsSlot")
         if slot is not None:
             slot.setHeight(self.cards_grid._content_height)
+
+    @cached_property
+    def support_panel(self):
+        """The credits below the home cards can wait until after first paint."""
+        from src.gui.ios.support_panel import SupportPanel
+
+        panel = SupportPanel(self, links=self.community_links, engine=self.window.ios_pages.qml_engine())
+        self._mount(panel, "supportSlot", height=lambda: panel._content_height)
+        panel.contentHeightChanged.connect(self._sync_support_slot)
+        return panel
 
     def _sync_support_slot(self):
         slot = self._slot("supportSlot")

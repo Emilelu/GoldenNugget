@@ -1,11 +1,29 @@
 # QML-MIGRATION (host to be rewritten): content is QML; the QtWidgets host/chrome -> QtQuick/QML. See docs/QML_MIGRATION.md.
 
+# Defer page imports as well as construction. Keep imports visible to
+# PyInstaller and type checkers (PEP 810, Python 3.15+).
+__lazy_modules__ = (
+    "src.gui.dialogs.mobile_helper_dialog",
+    "src.gui.ios.apply",
+    "src.gui.ios.catalog",
+    "src.gui.ios.daemons",
+    "src.gui.ios.icon_themes",
+    "src.gui.ios.passcode_theme",
+    "src.gui.ios.posterboard",
+    "src.gui.ios.presets",
+    "src.gui.ios.settings",
+    "src.gui.ios.statusbar",
+    "src.gui.ios.supervision",
+    "src.gui.ios.templates",
+    "src.gui.ios.tweaks",
+)
+
 import logging
 import sys
 from typing import TYPE_CHECKING
 
 from PySide6 import QtCore, QtWidgets
-from PySide6.QtCore import QCoreApplication, QTimer
+from PySide6.QtCore import QCoreApplication
 
 try:
     from shiboken6 import isValid as _shiboken_is_valid
@@ -119,11 +137,11 @@ class PageLoadingSlot(QmlPage):
         super().on_shown()
         # One event-loop pass so the view has been laid out; the intro then
         # animates from a true position, not (0, 0).
-        QtCore.QTimer.singleShot(0, self._play_intro)
+        QtCore.QTimer.singleShot(0, self, self._play_intro)
 
     def _play_intro(self):
         root = self.item
-        if root is None:
+        if root is None or not root.isVisible():
             return
         root.setProperty("reduceMotion", self._reduce_motion())
         try:
@@ -218,7 +236,7 @@ class MainWindow(QtWidgets.QMainWindow, DeviceBarMixin, SettingsMixin,
         # index 6 so the numeric page indices above it stay stable, and build
         # the card controller on first use (see ensure_apply_page).
         self._page_names[6] = "ios_apply"
-        self.ios_pages.addWidget(PageLoadingSlot(self.ios_pages.qml_engine()))
+        self.ios_pages.reserve_slot()
         self._reserve_page("ios_springboard", lambda: IOSSectionPage(self, Section.SPRINGBOARD))
         self._reserve_page("ios_internal", lambda: IOSSectionPage(self, Section.INTERNAL))
         self._reserve_page("ios_liquidglass", lambda: IOSSectionPage(self, Section.LIQUID_GLASS))
@@ -312,13 +330,6 @@ class MainWindow(QtWidgets.QMainWindow, DeviceBarMixin, SettingsMixin,
         # pages are built) so the tree is polished once, not twice.
         from src.gui.experience import LiquidExperience
         self.liquid = LiquidExperience(self)
-        # The loading screen waits for this flag: the first pages are built
-        # after the window is up, and until then the app is not yet idle.
-        self._startup_prewarm_done = False
-        self._control_prewarm = QtCore.QTimer(self)
-        self._control_prewarm.setSingleShot(True)
-        self._control_prewarm.timeout.connect(self._prewarm_control_pages)
-        self._control_prewarm.start(1200)
 
     def retranslate_navigation(self):
         self.bottom_navigation.retranslate()
@@ -366,43 +377,9 @@ class MainWindow(QtWidgets.QMainWindow, DeviceBarMixin, SettingsMixin,
                  lambda: self.ios_iconthemes._reset_themes(), "danger"),
         }
 
-    def _prewarm_control_pages(self):
-        if not self.isVisible() or QtWidgets.QApplication.activeModalWidget() is not None:
-            self._control_prewarm.start(1000)
-            return
-        self._prewarm_control_page("ios_tweaks")
-        self._daemon_prewarm = QtCore.QTimer(self)
-        self._daemon_prewarm.setSingleShot(True)
-        self._daemon_prewarm.timeout.connect(self._prewarm_daemons)
-        self._daemon_prewarm.start(800)
-
-    def _prewarm_daemons(self):
-        """Build the Daemons page, then let the loading screen go."""
-        self._prewarm_control_page("ios_daemons")
-        self._startup_prewarm_done = True
-
-    def _prewarm_control_page(self, name):
-        if name not in self._lazy_pages or name in self._pending_page_builds:
-            return
-        if QtWidgets.QApplication.activeModalWidget() is not None:
-            self._daemon_prewarm.start(1000) if name == "ios_daemons" else self._control_prewarm.start(1000)
-            return
-        try:
-            page = self._build_lazy_page(name)
-            page.prepare_content(finish=False)
-        except Exception:
-            logging.getLogger("GoldenNugget.gui").exception("%s prewarm failed", name)
-
     def _reserve_page(self, name: str, factory):
-        """Reserve a stack slot for a page that is built on first access.
-
-        The placeholder keeps every page index stable (the title/action tables
-        and navigation code address pages by number), while deferring the
-        widget construction until something actually asks for it. The
-        placeholder is the first-open loading screen (spinner + label).
-        """
-        index = self.ios_pages.addWidget(
-            PageLoadingSlot(self.ios_pages.qml_engine()))
+        """Reserve an index. Only direct navigation needs a loading screen."""
+        index = self.ios_pages.reserve_slot()
         self._lazy_pages[name] = (index, factory)
         self._page_names[index] = name
 
@@ -426,14 +403,9 @@ class MainWindow(QtWidgets.QMainWindow, DeviceBarMixin, SettingsMixin,
         entry = self._lazy_pages.pop(name)
         try:
             stack = self.ios_pages
-            current = stack.currentIndex()
             index, factory = entry
             page = factory()
-            placeholder = stack.widget(index)
-            stack.insertWidget(index, page)
-            if placeholder is not None:
-                stack.removeWidget(placeholder)
-                placeholder.deleteLater()
+            stack.replace_slot(index, page)
         except BaseException:
             # The placeholder is untouched while the factory runs, so putting
             # the reservation back keeps the page buildable: without this a
@@ -441,9 +413,6 @@ class MainWindow(QtWidgets.QMainWindow, DeviceBarMixin, SettingsMixin,
             # access died with a bare AttributeError (catalog.showEvent crash).
             self._lazy_pages[name] = entry
             raise
-        # The slot is reused, so restoring the selection is only defensive.
-        if stack.currentIndex() != current:
-            stack.setCurrentIndex(current)
         setattr(self, name, page)
         for method, args, kwargs in self._pending_page_calls.pop(name, ()):
             try:
@@ -461,13 +430,15 @@ class MainWindow(QtWidgets.QMainWindow, DeviceBarMixin, SettingsMixin,
         of freezing the click handler. Once built the page lives in the slot
         and every later navigation takes the normal cached path.
         """
+        stack = self.ios_pages
         if name in self._lazy_pages and name not in self._pending_page_builds:
+            if stack.widget(index) is None:
+                stack.replace_slot(index, PageLoadingSlot(stack.qml_engine()))
             self._pending_page_builds.add(name)
             logging.getLogger("GoldenNugget.gui").info(
                 "Page %s: loading screen shown, build deferred", name)
             QtCore.QTimer.singleShot(
-                50, lambda: self._finish_page_build(index, name))
-        stack = self.ios_pages
+                16, self, lambda: self._finish_page_build(index, name))
         if stack.currentIndex() != index:
             self._stop_page_slide()
             stack.setCurrentIndex(index)

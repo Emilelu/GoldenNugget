@@ -25,9 +25,31 @@ class StartupServices(QObject):
     def start(self):
         # Enforce cached rules immediately, including when the network is down.
         self._check_kill()
-        Thread(target=self._fetch_update, name="startup-update", daemon=True).start()
         Thread(target=self._fetch_rules, name="startup-safety", daemon=True).start()
         self.timer.start()
+
+    @Slot()
+    def schedule_optional(self):
+        # Keep network setup and catalog work out of the first frame.
+        QTimer.singleShot(0, self, self._start_optional)
+
+    @Slot()
+    def _start_optional(self):
+        # A queued callback can run after close() but before aboutToQuit.
+        if not self._can_start_optional():
+            return
+        Thread(target=self._fetch_update, name="startup-update", daemon=True).start()
+        self.window.ios_home.refresh_catalog_badge()
+        QTimer.singleShot(300, self, self._start_credits)
+
+    @Slot()
+    def _start_credits(self):
+        if self._can_start_optional():
+            self.window.ios_home.support_panel.start_fetches()
+
+    def _can_start_optional(self) -> bool:
+        return (not self.closing.is_set() and self.window.isVisible()
+                and self._required_update_dialog is None)
 
     def _fetch_update(self):
         try:

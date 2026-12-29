@@ -325,14 +325,14 @@ used to cost 0.3-0.5 s on its own:
   it only restyles the nav bar. Same reason `ios_pages.setStyleSheet(t("page_bg"))`
   lives before the pages.
 - **Only the home page is constructed up front.** `_reserve_page(name, factory)`
-  adds a placeholder widget to `ios_pages` (keeping the numeric page indices
+  reserves an empty slot in `ios_pages` (keeping the numeric page indices
   used by `_ios_page_titles`, `_nav_right_actions` and `set_ios_page` stable)
   and records the factory in `_lazy_pages`. The first access builds the page
   into its reserved slot:
   - `self.ios_settings` / `getattr(window, "ios_presets", …)` etc. build on
     access through `MainWindow.__getattr__` → `_build_lazy_page`;
-  - `set_ios_page(index)` resolves the slot through `page_at(index)`, so
-    navigation always shows the real page, never the placeholder;
+  - `set_ios_page(index)` shows a temporary loading screen on first navigation.
+    `_finish_page_build` replaces it in place without changing the current index.
   - `built_page(name)` is the _probe_ form — it returns None instead of
     building. Use it wherever code only wants to know whether a page exists
     (device gate, close/exit worker checks, `refresh_catalog_badge`);
@@ -348,10 +348,9 @@ used to cost 0.3-0.5 s on its own:
     exactly how the dead "Reset PosterBoard" button read in the field.
   - The Apply page's live busy state is re-applied when it is built
     (`_build_lazy_page`), because `_update_device_gate` skips missing pages.
-  - `_prewarm_control_pages` (Tweaks + Daemons content) runs from a
-    1200 ms single-shot **child QTimer** so that work lands after the window
-    has painted (a bare `QTimer.singleShot` with a bound method would call into
-    a deleted window when the app is closed within that second).
+  - Keep Tweaks and Daemons lazy until their first use. The loading overlay
+    closes after the first window paint. Keep optional network work in
+    `StartupServices` after that paint and keep safety checks immediate.
 - **Nothing on the startup path may construct a page just to read a widget.**
   The liquid workspace panel used to copy its language list from
   `window.ios_settings.lang_drp`; it now fills the combo from

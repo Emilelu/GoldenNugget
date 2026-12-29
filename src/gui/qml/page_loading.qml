@@ -52,7 +52,7 @@ Item {
                     to: 360
                     duration: 960
                     loops: Animation.Infinite
-                    running: !root.reduceMotion
+                    running: root.visible && !root.reduceMotion
                 }
             }
         }

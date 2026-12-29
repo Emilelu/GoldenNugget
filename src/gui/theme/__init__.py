@@ -1,4 +1,5 @@
 from functools import lru_cache
+from hashlib import sha256
 from pathlib import Path
 
 from PySide6.QtCore import QRect, QRectF, QSize, Qt
@@ -40,21 +41,34 @@ def theme_icon(resource_path: str, color_hex: str) -> QIcon:
     return QIcon(QPixmap.fromImage(img))
 
 
-@lru_cache(maxsize=64)
-def _artwork_image(resource_path: str) -> QImage:
-    """Decoded artwork, trimmed to its alpha bounds for feature artwork.
+FEATURE_PREVIEW_SIZE = 512
 
-    The feature PNGs are 2048x2048 and decoding one costs ~22 ms. They are
-    used at several sizes (dock 64, home tiles 120-138) and in several colours,
-    so decoding once per path instead of once per ``theme_pixmap`` cache key
-    saves ~130 ms on the startup path. QImage is implicitly shared; callers
-    only read it.
-    """
+
+def _artwork_image(resource_path: str, pixels: int = 0) -> QImage:
+    """Share one decoded preview across the dock, tiles and page headers."""
+    preview = (resource_path.startswith(":/icon/features/")
+               and 0 < pixels <= FEATURE_PREVIEW_SIZE)
+    return _load_artwork(resource_path, preview)
+
+
+@lru_cache(maxsize=64)
+def _load_artwork(resource_path: str, preview: bool) -> QImage:
     source = resource_path
     if resource_path.startswith(':/icon/features/'):
         artwork = Path(__file__).resolve().parents[2] / 'qt' / resource_path[2:]
         if artwork.is_file():
             source = str(artwork)
+            if preview:
+                # The bundled preview is already trimmed. An edited original
+                # must still appear immediately when running from source.
+                small = QImage(str(artwork.parent / "previews" / artwork.name))
+                if not small.isNull():
+                    try:
+                        if small.text("SourceSHA256") == sha256(artwork.read_bytes()).hexdigest():
+                            return small
+                    except OSError:
+                        pass
+                return _load_artwork(resource_path, False)
     image = QImage(source)
     if image.isNull() or not resource_path.startswith(':/icon/features/'):
         return image
@@ -82,7 +96,7 @@ def theme_pixmap(resource_path: str, color_hex: str, size: int,
     pm.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pm)
     if not resource_path.lower().endswith('.svg'):
-        image = _artwork_image(resource_path)
+        image = _artwork_image(resource_path, phys)
         if not image.isNull():
             factor = logical / max(image.width(), image.height())
             width, height = image.width() * factor, image.height() * factor

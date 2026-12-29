@@ -80,7 +80,7 @@ def _render_icon(resource_path: str, color: str, size: int) -> QImage:
         # Same decode/trim cache the widget path uses: feature artwork is
         # 2048x2048 with transparent padding and is trimmed to its alpha bounds.
         from src.gui.theme import _artwork_image
-        image = _artwork_image(resource_path)
+        image = _artwork_image(resource_path, target)
         if not image.isNull():
             image = image.scaled(
                 QSize(target, target),

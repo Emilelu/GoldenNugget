@@ -1901,7 +1901,6 @@ class ApplyMixin(_WindowBase):
 
 
     def toggle_thread_btns(self, disabled: bool):
-        self.ios_home.support_panel.show()
         experience = getattr(self, 'liquid', None)
         if experience is not None:
             experience.restore_button.setDisabled(

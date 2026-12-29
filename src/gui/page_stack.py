@@ -124,6 +124,24 @@ class PageStack(QWidget):
         except ValueError:
             return -1
 
+    def reserve_slot(self) -> int:
+        """Keep a stable page index without building a hidden QML scene."""
+        self._pages.append(None)
+        return len(self._pages) - 1
+
+    def replace_slot(self, index: int, page: QmlPage) -> None:
+        """Fill an empty slot or replace its temporary loading screen."""
+        previous = self._pages[index]
+        if self._root is not None:
+            page.item.setVisible(False)
+            page.item.setParentItem(self._container())
+        self._pages[index] = page
+        if index == self._current:
+            self._route()
+        if previous is not None:
+            previous.item.setParentItem(None)
+            previous.deleteLater()
+
     def addWidget(self, page) -> int:
         return self.insertWidget(len(self._pages), page)
 
@@ -166,7 +184,7 @@ class PageStack(QWidget):
     def setCurrentIndex(self, index: int) -> None:
         if not isinstance(index, int) or index < 0 or index >= len(self._pages):
             return
-        if index == self._current:
+        if index == self._current or self._pages[index] is None:
             return
         self._current = index
         self._route()

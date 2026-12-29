@@ -381,6 +381,8 @@ class SupportPanel(QmlPage):
             root.contentHeightChanged.connect(self._sync_height)
             self._sync_height()
         self._controller.changed.connect(self._sync_height)
+
+    def start_fetches(self) -> None:
         self._controller.loadTranslations()
         self._controller.start_avatars()
 

@@ -383,36 +383,23 @@ def main() -> int:
     avail = widget.screen().availableGeometry()
     widget.resize(max(1000, min(1100, avail.width() - 80)),
                   max(600, min(760, avail.height() - 80)))
-    # Loading phase: a child of the main window, never a second top-level
-    # window (a splash/stays-on-top window cannot be placed reliably under the
-    # Wayland sandbox, so it never appeared on Linux). It covers the first
-    # paint, the device check and the first page builds, so the user does not
-    # watch a half-built interface.
+    # Home is ready. Cover only the first paint, independent of the USB
+    # scan and any pages the user might open later.
     from src.gui.loading_screen import attach_loading_overlay
     loading = attach_loading_overlay(
         widget, QCoreApplication.translate("Nugget", "Loading the interface…"))
+    from src.gui.startup_services import StartupServices
+    app._startup_services = StartupServices(
+        app, widget, dm, hotload, logger, _hotload_kill_or_none, _show_kill_message)
+    loading.finished.connect(app._startup_services.schedule_optional)
     widget.show()
-    # It closes when the window has settled, or when a startup dialog opens,
-    # and never later than its own hard cap.
-    loading.finish_when_ready(
-        lambda: getattr(widget, "_startup_prewarm_done", True))
     if sys.platform == "win32":
         _force_taskbar_icon(int(widget.winId()), icon_path)
     from src.gui.window_activation import WindowActivationController
     WindowActivationController(app, widget)
 
-    # First-launch dialogs (interface picker + backup reminder) are deferred
-    # to the first event-loop iteration so the window is fully mapped and
-    # ACTIVE before the modal opens. Running them synchronously right after
-    # show() (before app.exec()) can leave the parent unmapped/inactive,
-    # which renders the dialog transparent, stuttering or unclickable.
-
-    # Tweaks/Daemons build themselves on first visit (showEvent) - exactly
-    # what the user asked for; no startup pre-warm.
-
-    from src.gui.startup_services import StartupServices
-    app._startup_services = StartupServices(
-        app, widget, dm, hotload, logger, _hotload_kill_or_none, _show_kill_message)
+    # Enforce safety rules now. Optional fetches follow the first paint.
+    # Defer prompts until the window is mapped and can own modal dialogs.
     app._startup_services.start()
     if app._startup_services._required_update_dialog is None:
         QTimer.singleShot(0, widget.run_first_launch_prompts)
